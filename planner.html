@@ -16,9 +16,9 @@ a{color:var(--c1)} .warn{color:var(--c4)} .unit{font-size:12px;color:var(--muted
 <p class="muted small noprint">Enter your timetable once. It maps the 36 sessions to real dates for each section. If you have spare slots it adds hands-on workshops; if you're short it merges sessions. Tick sessions as you teach them so you always know where each section is. Everything is saved in this browser.</p>
 
 <div class="card" id="cfg">
-  <div class="row">Semester start <input type="date" id="start"> last teaching day <input type="date" id="end">
+  <div class="row">Semester start <input type="date" id="start"> last teaching day <input type="date" id="end"> mid-term exams start <input type="date" id="mid">
     <label class="small"><input type="checkbox" id="replan"> Re-plan what's left from today (after missed or cancelled classes)</label></div>
-  <div style="margin-top:8px"><span class="small">Holidays / no-class dates (any format with YYYY-MM-DD):</span><textarea id="hol" rows="2" placeholder="2027-01-26, 2027-03-14"></textarea></div>
+  <div style="margin-top:8px"><span class="small">Holidays / exam weeks / no-class dates: one per line, YYYY-MM-DD, ranges as <code>2027-02-15 to 2027-02-23</code>. Notes after the date are fine.</span><textarea id="hol" rows="3" placeholder="2027-01-26 Republic Day"></textarea></div>
   <h2 style="margin-top:10px">Sections: number of 1-hour slots per weekday</h2>
   <table id="secs"></table>
   <button id="addSec" style="margin-top:6px">+ Add section</button>
@@ -52,16 +52,31 @@ const FLEX=[
 const MERGES=[[11,13],[16,17],[26,27],[32,33],[2,3],[22,23]];
 const CORE=UNITS.flatMap(([file,unit,ss])=>ss.map(([n,title])=>({key:'s'+n,n,title,file,unit:unit.split(' · ')[0],sort:n})));
 
-const DEFAULTS={start:'2027-01-04',end:'2027-04-30',hol:'',replan:false,tab:0,
+// Defaults = ICFAI Semester-II 2026-27 academic calendar, 2nd–4th years
+const DEFAULTS={start:'2026-12-21',end:'2027-04-15',mid:'2027-02-15',hol:'2027-01-26 Republic Day\n2027-02-15 to 2027-02-23 Mid-term exams',replan:false,tab:0,
   secs:[{name:'III-PE-G',pat:{2:2,4:1}},{name:'III-PE-J',pat:{2:1,4:2}}]};
-let S=JSON.parse(localStorage.planner||'null')||structuredClone(DEFAULTS);
+let S=JSON.parse(localStorage.plannerV2||'null')||structuredClone(DEFAULTS);
 let DONE=JSON.parse(localStorage.plannerDone||'{}');  // {sectionName: {itemKey: true}}
-const save=()=>{ localStorage.planner=JSON.stringify(S); localStorage.plannerDone=JSON.stringify(DONE); };
+const save=()=>{ localStorage.plannerV2=JSON.stringify(S); localStorage.plannerDone=JSON.stringify(DONE); };
 
 const pad=n=>String(n).padStart(2,'0'), iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parse=s=>{ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
 const nice=s=>{ const d=parse(s); return `${DAYS[d.getDay()]} ${pad(d.getDate())} ${d.toLocaleString('en',{month:'short'})}`; };
 
+// "2027-01-26" or "2027-02-15 to 2027-02-23" (also "..") → set of ISO dates
+function holidaySet(text){
+  const out=new Set();
+  for (const [,a,b] of text.matchAll(/(\d{4}-\d{2}-\d{2})(?:\s*(?:to|\.\.|–)\s*(\d{4}-\d{2}-\d{2}))?/g))
+    for (let d=parse(a); d<=parse(b||a); d.setDate(d.getDate()+1)) out.add(iso(d));
+  return out;
+}
+// Put the mid-semester review (Session 21) in the last class before mid-term exams start.
+function pinReview(items, slots, mid, notes){
+  const idx=mid?slots.findLastIndex(r=>r.date<mid):-1, j=items.findIndex(x=>x.n===21);
+  if (idx<0||j<0||j===idx) return;
+  items.splice(idx,0,items.splice(j,1)[0]);
+  notes.push(`Mid-semester review moved to ${nice(slots[idx].date)}, the last class before mid-terms.`);
+}
 // Every teaching slot for one section: [{date, k (slot # that day), of (slots that day)}]
 function slotsFor(sec, start, end, holidays){
   const out=[];
@@ -93,7 +108,7 @@ function fit(items, n, flexPool=FLEX){
 }
 
 function planFor(sec){
-  const holidays=new Set(S.hol.match(/\d{4}-\d{2}-\d{2}/g)||[]), done=DONE[sec.name]||{}, today=iso(new Date());
+  const holidays=holidaySet(S.hol), done=DONE[sec.name]||{}, today=iso(new Date());
   let slots=slotsFor(sec,S.start,S.end,holidays);
   const total=slots.length;
   let items=CORE, flexPool=FLEX, past=[];
@@ -102,13 +117,14 @@ function planFor(sec){
     items=CORE.filter(x=>!done[x.key]); flexPool=FLEX.filter(f=>!done[f.id]);
   }
   const {items:fitted,notes}=fit(items,slots.length,flexPool);
+  pinReview(fitted,slots,S.mid,notes);
   const rows=slots.map((s,i)=>({...s,item:fitted[i]}));
   return {rows,notes,total,past,unscheduled:fitted.slice(slots.length),done};
 }
 
 function render(){
   // settings form
-  $('#start').value=S.start; $('#end').value=S.end; $('#hol').value=S.hol; $('#replan').checked=S.replan;
+  $('#start').value=S.start; $('#end').value=S.end; $('#mid').value=S.mid||''; $('#hol').value=S.hol; $('#replan').checked=S.replan;
   $('#secs').innerHTML='<tr><th>Section</th>'+[1,2,3,4,5,6].map(d=>`<th>${DAYS[d]}</th>`).join('')+'<th>slots/wk</th><th></th></tr>'+
     S.secs.map((s,i)=>`<tr><td><input type="text" data-i="${i}" data-f="name" value="${esc(s.name)}"></td>`+
       [1,2,3,4,5,6].map(d=>`<td><input type="number" min="0" max="6" data-i="${i}" data-d="${d}" value="${s.pat[d]||0}"></td>`).join('')+
@@ -174,6 +190,9 @@ if (location.search.includes('test')) {
   r=fit(CORE,32); ok(r.items.length===32&&r.notes.length===4,'4 short → 4 merges');
   r=fit(CORE,10); ok(r.notes.some(n=>n.startsWith('⚠')),'warns when it cannot fit');
   const sl=slotsFor({pat:{2:2,4:1}},'2027-01-04','2027-01-10',new Set(['2027-01-07'])); ok(sl.length===2&&sl[1].k===2,'Tue double slot, Thu holiday skipped');
+  { const it=fit(CORE,40).items, sl=Array.from({length:40},(_,i)=>({date:`2027-01-${pad(i%28+1)}`}));
+    pinReview(it,sl.map((x,i)=>({date:i<10?'2027-01-01':'2027-03-01'})),'2027-02-01',[]); ok(it[9].n===21,'review pinned before mid-terms'); }
+  ok(holidaySet('2027-02-15 to 2027-02-23 exams\n2027-01-26').size===10,'ranges + single dates');
   document.title='SELF-TEST PASSED'; console.log('planner self-test passed');
 }
 render();
