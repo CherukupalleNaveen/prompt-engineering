@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Eval Lab</title>
+<link rel="stylesheet" href="sim.css"><style>
+table{border-collapse:collapse;width:100%;font-size:14px} td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--c1);font-size:12px;letter-spacing:1px}
+.ok{color:var(--good)} .no{color:var(--bad)}
+.big{font-size:40px;font-weight:800}
+.tabs button.on{background:var(--c1);color:#001}
+.resp{font-size:15px;min-height:120px}
+.vote button{margin:2px}
+</style></head><body>
+<h1>📏 Eval Lab <span class="muted small">— stop trusting vibes; measure</span></h1>
+<div class="row tabs" style="margin:6px 0"><button id="tA" class="on">A/B test: ticket classifier</button><button id="tB">Human evaluation: explanations</button></div>
+<div id="A">
+  <div class="row" style="margin-bottom:6px">Metric:
+    <label><input type="radio" name="m" value="exact" checked> exact match (label only)</label>
+    <label><input type="radio" name="m" value="lenient"> lenient (label appears anywhere)</label></div>
+  <div class="grid2" style="grid-template-columns:1fr 2.2fr">
+    <div class="card">
+      <p class="small"><b class="c1" style="color:var(--c1)">Prompt A</b> (zero-shot): <i>"What category is this ticket?"</i></p>
+      <p class="small"><b style="color:var(--c2)">Prompt B</b> (few-shot + format): <i>"Classify into Billing / Technical / Account / Other. Reply with the label only." + 3 examples</i></p>
+      <div class="row" style="gap:30px;margin-top:10px"><div><div class="big" id="accA" style="color:var(--c1)"></div>Prompt A</div><div><div class="big" id="accB" style="color:var(--c2)"></div>Prompt B</div></div>
+      <p class="small muted" style="margin-top:10px">⚠ Only 12 test cases: a difference of 1–2 could be luck. Real evals use 50–500+ cases.</p>
+    </div>
+    <div class="card" style="max-height:470px;overflow:auto"><table id="tbl"></table></div>
+  </div>
+</div>
+<div id="B" style="display:none">
+  <p class="small">Task: <b>"Explain what an API is to a first-year student."</b> Read both answers, then have the class vote on each criterion (hands up!). Click to record the votes.</p>
+  <div class="grid2">
+    <div class="card"><h2>Response A</h2><div class="resp">An API (Application Programming Interface) is a set of protocols, routines and tools for building software applications that specifies how software components should interact, enabling interoperability through defined request and response formats.</div></div>
+    <div class="card"><h2 style="color:var(--c2)">Response B</h2><div class="resp">Think of a restaurant waiter. You (an app) don't walk into the kitchen (another system). You give your order to the waiter (the API), who brings back your food (the data). Example: when a weather app shows today's temperature, it asked a weather service's API.</div></div>
+  </div>
+  <div class="card vote" style="margin-top:10px" id="votes"></div>
+</div>
+<script src="sim.js"></script><script>
+const CASES=[ // ticket, gold, output A, output B
+ ['I was charged twice for my subscription','Billing','Billing','Billing'],
+ ['App crashes when I upload a photo','Technical','This looks like a technical issue.','Technical'],
+ ['How do I change my registered email?','Account','Account','Account'],
+ ['Refund not received after 10 days','Billing','It seems to be about a refund.','Billing'],
+ ['Password reset link expired','Account','Technical','Account'],
+ ['Do you have a student discount?','Billing','Other','Billing'],
+ ['Page shows error 500','Technical','Technical','Technical'],
+ ['Please delete my account permanently','Account','Account','Account'],
+ ['Love the app, great work!','Other','Positive feedback','Other'],
+ ['Invoice has the wrong GST number','Billing','Billing — invoice issue','Billing'],
+ ['Notifications not arriving on Android','Technical','Technical','Account'],
+ ['Can I transfer my plan to a friend?','Account','Billing','Billing'],
+];
+const metric=()=>document.querySelector('[name=m]:checked').value;
+const right=(out,gold)=>metric()==='exact'?out.trim()===gold:out.toLowerCase().includes(gold.toLowerCase());
+function renderA(){
+  let a=0,b=0;
+  $('#tbl').innerHTML='<tr><th>Ticket</th><th>Gold</th><th>Prompt A said</th><th>Prompt B said</th></tr>'+CASES.map(([t,g,oa,ob])=>{
+    const ra=right(oa,g), rb=right(ob,g); a+=ra; b+=rb;
+    return `<tr><td>${esc(t)}</td><td><b>${g}</b></td><td class="${ra?'ok':'no'}">${ra?'✓':'✗'} ${esc(oa)}</td><td class="${rb?'ok':'no'}">${rb?'✓':'✗'} ${esc(ob)}</td></tr>`; }).join('');
+  $('#accA').textContent=Math.round(a/CASES.length*100)+'%'; $('#accB').textContent=Math.round(b/CASES.length*100)+'%';
+}
+document.querySelectorAll('[name=m]').forEach(r=>r.onchange=renderA);
+const V={Relevance:[0,0],Coherence:[0,0],Helpfulness:[0,0],'Technically accurate':[0,0]};
+function renderB(){ $('#votes').innerHTML='<table><tr><th>Criterion</th><th>Votes A</th><th>Votes B</th><th>Winner</th></tr>'+Object.entries(V).map(([c,[x,y]])=>
+  `<tr><td>${c}</td><td><button data-c="${c}" data-w="0">+1 A</button> <b>${x}</b></td><td><button data-c="${c}" data-w="1">+1 B</button> <b>${y}</b></td><td>${x===y?'—':x>y?'A':'<b style="color:var(--c2)">B</b>'}</td></tr>`).join('')+
+  '</table><p class="small muted">Notice: "technically accurate" may favour A while "helpful for this audience" favours B. That is why we define criteria BEFORE we evaluate.</p>'; }
+$('#votes').onclick=e=>{ const c=e.target.dataset.c; if (c){ V[c][+e.target.dataset.w]++; renderB(); } };
+$('#tA').onclick=()=>{ $('#A').style.display=''; $('#B').style.display='none'; $('#tA').className='on'; $('#tB').className=''; };
+$('#tB').onclick=()=>{ $('#B').style.display=''; $('#A').style.display='none'; $('#tB').className='on'; $('#tA').className=''; };
+if (location.search.includes('human')) $('#tB').onclick();
+renderA(); renderB();
+</script></body></html>

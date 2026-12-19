@@ -1,0 +1,7 @@
+# keep private/teacher-only files off the public site
+*.docx
+.claude/
+.DS_Store
+# teacher-only (contains answers / internal plan) — kept local, not published
+ASSIGNMENTS.md
+COURSE_PLAN.md

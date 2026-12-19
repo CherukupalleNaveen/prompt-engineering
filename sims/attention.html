@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Attention Visualizer</title>
+<link rel="stylesheet" href="sim.css"><style>
+svg{width:100%;height:330px}
+.w{cursor:pointer}
+table.hm{border-collapse:collapse;font-size:12px;font-family:var(--mono)} .hm td{width:44px;height:22px;text-align:center} .hm th{font-weight:400;color:var(--muted);padding:2px 4px}
+</style></head><body>
+<h1>👀 Attention Visualizer <span class="muted small">— which earlier words does each word "look at"?</span></h1>
+<div class="row" style="margin:6px 0">
+  Last word: <button id="tired" class="primary">tired</button><button id="wide">wide</button>
+  <span class="muted">Click any word. Start with <b style="color:var(--c4)">it</b>. Thicker line = more attention.</span>
+  <label class="small"><input type="checkbox" id="hm"> show full attention matrix</label>
+</div>
+<svg id="v" viewBox="0 0 1200 330"></svg>
+<div class="card" id="explain" style="font-size:20px"></div>
+<div id="matrix" style="margin-top:10px;display:none"></div>
+<script src="sim.js"></script><script>
+const base=['The','animal',"didn't",'cross','the','street','because','it','was','too'];
+let last='tired', focus=7;
+const words=()=>base.concat(last);
+// ponytail: hand-written weights for "it" + a distance-decay pattern for every other word (one illustrative head, not a trained model)
+function weights(i){
+  const n=words().length;
+  if (i===7){ const w=last==='tired'?{1:.52,5:.08,7:.12,0:.04,10:.14}:{1:.08,5:.55,7:.12,4:.05,10:.12};
+    const r=Array(n).fill(.01); for (const k in w) r[k]=w[k]; return norm(r); }
+  if (i===10){ const r=Array(n).fill(.02); r[last==='tired'?1:5]=.45; r[7]=.25; r[10]=.15; return norm(r); }
+  return norm(words().map((_,j)=>Math.exp(-Math.abs(i-j))*(j===i?1.5:1)));
+}
+const norm=r=>{ const z=r.reduce((a,b)=>a+b,0); return r.map(x=>x/z); };
+const xs=i=>60+i*(1080/(words().length-1));
+function draw(){
+  const ws=words(), w=weights(focus);
+  let h='';
+  w.forEach((v,j)=>{ if (j===focus||v<.03) return; const x1=xs(focus), x2=xs(j), mid=(x1+x2)/2, hgt=40+Math.abs(x1-x2)*.35;
+    h+=`<path d="M${x1},250 Q${mid},${250-hgt} ${x2},250" fill="none" stroke="#f472b6" stroke-opacity="${.25+v}" stroke-width="${2+v*28}"/>
+        <text x="${mid}" y="${245-hgt/2}" text-anchor="middle" fill="#fbbf24" font-size="15">${Math.round(v*100)}%</text>`; });
+  ws.forEach((t,i)=>{ h+=`<g class="w" data-i="${i}"><rect x="${xs(i)-50}" y="258" width="100" height="44" rx="10" fill="${i===focus?'#fbbf24':'#16213a'}" stroke="#2a3a5c"/>
+    <text x="${xs(i)}" y="287" text-anchor="middle" font-size="20" fill="${i===focus?'#000':'#e8eef8'}" font-weight="${i===focus?800:400}">${t}</text></g>`; });
+  $('#v').innerHTML=h;
+  const top=w.map((v,j)=>[v,j]).filter(x=>x[1]!==focus).sort((a,b)=>b[0]-a[0])[0];
+  $('#explain').innerHTML = focus===7
+    ? `When the model processes <b>"it"</b>, it mostly attends to <b style="color:var(--c4)">"${ws[top[1]]}"</b> — because the last word is <b>"${last}"</b>. ${last==='tired'?'Animals get tired, streets don\'t.':'Streets are wide, animals aren\'t.'} Change the last word and watch "it" switch!`
+    : `"${ws[focus]}" spreads attention mostly to itself and its neighbours. Real models have dozens of attention <b>heads</b> per layer, each looking for different relationships (grammar, meaning, position…).`;
+  const m=$('#matrix'); m.style.display=$('#hm').checked?'block':'none';
+  if ($('#hm').checked) m.innerHTML='<table class="hm"><tr><th></th>'+ws.map(t=>`<th>${t}</th>`).join('')+'</tr>'+ws.map((t,i)=>`<tr><th>${t}</th>`+weights(i).map(v=>`<td style="background:rgba(244,114,182,${v*1.6})">${Math.round(v*100)}</td>`).join('')+'</tr>').join('')+'</table>';
+}
+$('#v').onclick=e=>{ const g=e.target.closest('g'); if (g){ focus=+g.dataset.i; draw(); } };
+$('#tired').onclick=()=>{ last='tired'; $('#tired').className='primary'; $('#wide').className=''; draw(); };
+$('#wide').onclick=()=>{ last='wide'; $('#wide').className='primary'; $('#tired').className=''; draw(); };
+$('#hm').onchange=draw;
+draw();
+</script></body></html>

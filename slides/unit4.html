@@ -1,0 +1,379 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Unit IV — LLM Applications and Conversational AI</title>
+<link rel="stylesheet" href="deck.css"></head><body><div class="deck">
+
+<section class="slide title-slide">
+  <div class="kicker">Prompt Engineering · Unit IV</div>
+  <h1>From chatbots to <span class="grad">agents</span></h1>
+  <p class="muted" style="font-size:28px">Give the model hands (tools), a way to think (reasoning) and a job to do (workflows).</p>
+</section>
+
+<!-- ===================== SESSION 22 ===================== -->
+<section class="slide section" id="s22">
+  <div class="kicker">Session 22 · Week 11</div>
+  <h1>Tool usage</h1>
+  <p class="muted">Why tools · how tool calling works · LLMs trained for tool usage</p>
+  <div class="agenda"><div><b>0–5</b>Hook</div><div><b>5–20</b>Brain in a jar</div><div><b>20–38</b>The tool-calling loop</div><div><b>38–52</b>Activity: role-play a tool call</div><div><b>52–60</b>Write-down</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Hook</div><h2>Ask a plain LLM these three questions</h2>
+  <div class="cols3">
+    <div class="card"><span class="emoji">🌦️</span>"Will it rain in Hyderabad tomorrow?"</div>
+    <div class="card"><span class="emoji">🔢</span>"What is 48,213 × 7,919?"</div>
+    <div class="card"><span class="emoji">📅</span>"What's my attendance in DBMS?"</div>
+  </div>
+  <p class="step big center" style="margin-top:20px">🧠🫙 A brain in a jar: smart, but no eyes, no hands, no calculator.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">The idea</div><h2>Tools = functions the model can <i>ask</i> your code to run</h2>
+  <div class="flow" style="margin-top:10px">
+    <div>① You describe tools<br><span class="small muted">name, purpose, parameters</span></div>
+    <div class="b2">② Model replies with a <b>tool call</b><br><span class="small muted">get_weather(city="Hyderabad")</span></div>
+    <div class="b3">③ <b>Your code</b> runs it<br><span class="small muted">calls the weather API</span></div>
+    <div class="b4">④ Result goes back into the prompt</div>
+    <div class="b5">⑤ Model answers the user</div>
+  </div>
+  <div class="note" style="margin-top:20px">The model <b>never runs anything itself</b>. It only writes text that says which tool to call with which arguments. Your code decides whether to execute it.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">What it looks like</div><h2>A tool definition (JSON schema)</h2>
+  <pre class="code">{
+  "name": "get_weather",
+  "description": "Get the weather forecast for a city in India. Use when the user asks about weather, rain or temperature.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "city": {"type": "string", "description": "City name, e.g. 'Hyderabad'"},
+      "day":  {"type": "string", "enum": ["today", "tomorrow"]}
+    },
+    "required": ["city"]
+  }
+}</pre>
+  <p class="small">The model reads this description like documentation. <b>It is a prompt!</b></p>
+</section>
+
+<section class="slide">
+  <div class="kicker">LLMs trained for tool usage</div><h2>Modern models are fine-tuned to call tools</h2>
+  <div class="cols">
+    <div><pre class="out">{"type": "tool_use",
+ "name": "get_weather",
+ "input": {"city": "Hyderabad", "day": "tomorrow"}}</pre><p class="small muted">The model emits a structured tool call instead of text.</p></div>
+    <div class="card"><ul><li>Trained on many examples of "when to call which tool"</li><li>Can call <b>several tools</b>, in sequence or in parallel</li><li>Under the hood it's still special tokens in a document</li><li>Supported by OpenAI, Anthropic, Google, and open models (Llama, Qwen, Mistral)</li></ul></div>
+  </div>
+  <aside class="notes">Earlier systems (before 2023) had to prompt for tool calls in plain text and parse them. Now it's built in, but the description quality still decides success.</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 12 min</div><h2>Role-play: human tool calling</h2>
+  <div class="try">Three volunteers: <b>LLM</b>, <b>App code</b>, <b>Weather API</b>. The class is the user.<br>Rules: the LLM may only speak in tool calls written on the board, or give a final answer. The App code passes messages. The API answers only with JSON.<br>User asks: "Should I wear a jacket for the 7 AM NCC parade tomorrow?"</div>
+  <aside class="notes">This makes the separation of responsibilities obvious: the model decides, your code executes. Ask: what if the LLM calls delete_all_files()? Your code must check before running it (Unit V).</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 22: write this down</h2>
+  <div class="note"><ol><li>LLMs can't see the world or act. Tools give them eyes and hands.</li><li>Loop: describe tools → model emits a tool call → <b>your code</b> runs it → result back → answer.</li><li>Tool definitions (name, description, parameters) are prompts.</li></ol></div>
+  <div class="card"><b class="c2">Exit ticket:</b> Who actually executes a tool: the model or your code? Why does that matter?</div>
+</section>
+
+<!-- ===================== SESSION 23 ===================== -->
+<section class="slide section" id="s23">
+  <div class="kicker">Session 23 · Week 12</div>
+  <h1>Designing good tools</h1>
+  <p class="muted">Guidelines for tool definitions · workshop</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–25</b>7 guidelines</div><div><b>25–50</b>Workshop: tools for a campus assistant</div><div><b>50–55</b>Peer review</div><div><b>55–60</b>Write-down</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Guidelines for tool definitions</div><h2>7 rules for tools a model can use well</h2>
+  <div class="cols">
+    <div class="card"><ol><li><b>Clear names</b>: <code>get_attendance</code>, not <code>fn2</code></li><li><b>Descriptions like docs for a new teammate</b>: what it does, when to use it, when NOT to</li><li><b>Few, simple parameters</b>, with enums where possible</li><li><b>Not too many tools</b>: more options = more confusion</li></ol></div>
+    <div class="card"><ol start="5"><li><b>Helpful errors</b>: "Course 'DMBS' not found. Did you mean 'DBMS'?"</li><li><b>Concise results</b>: return what's needed, not a 5,000-line dump</li><li><b>Safety</b>: dangerous actions (pay, delete, send) need confirmation</li></ol></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Before & after</div><h2>Same tool, two descriptions</h2>
+  <div class="cols">
+    <pre class="code bad">{"name": "search",
+ "description": "searches",
+ "parameters": {"q": "string"}}</pre>
+    <pre class="code good">{"name": "search_library_catalog",
+ "description": "Search the college library for books by title, author or topic. Returns up to 5 books with availability. Use for 'is X available' questions. Do NOT use for e-journals.",
+ "parameters": {
+   "query": {"type":"string","description":"keywords, e.g. 'operating systems galvin'"},
+   "only_available": {"type":"boolean"}}}</pre>
+  </div>
+  <div class="ask step">What questions would the model get wrong with the first version?</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Workshop · 25 min</div><h2>Design tools for "CampusBuddy"</h2>
+  <div class="try">Teams of 3. CampusBuddy answers student questions. Write full JSON definitions (name, description, parameters) for 4 tools:<br><code>get_timetable</code> · <code>get_attendance</code> · <code>book_lab_slot</code> · <code>search_notices</code><br>Then write: which tool needs human confirmation? What error messages would each return?</div>
+  <aside class="notes">Teams swap with another team for peer review using the 7 rules as a checklist (1 point each). Good defs get used again in the capstone.</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 23: write this down</h2>
+  <div class="note"><ol><li>Names and descriptions are prompts: write them for a new teammate.</li><li>Few, simple parameters; enums; concise results; helpful errors.</li><li>Keep the tool count small; confirm dangerous actions.</li></ol></div>
+  <div class="card"><b class="c3">HW10:</b> Finish the CampusBuddy tool definitions + 5 example user questions with the tool call you expect for each.</div>
+</section>
+
+<!-- ===================== SESSION 24 ===================== -->
+<section class="slide section" id="s24">
+  <div class="kicker">Session 24 · Week 12</div>
+  <h1>Chain of thought</h1>
+  <p class="muted">Giving the model room to think</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–20</b>Why "step by step" works</div><div><b>20–35</b>Variants: few-shot CoT, self-consistency, reasoning models</div><div><b>35–50</b>Activity: CoT vs no CoT</div><div><b>50–60</b>Write-down</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Try it</div><h2>Answer in one word, instantly</h2>
+  <pre class="prompt">A canteen had 23 samosas. They used 20 for lunch and made 6 more. How many samosas do they have?</pre>
+  <div class="cols step">
+    <div><pre class="out">Answer: 27</pre><p class="small c2">❌ No-thinking answer (a common early-model error)</p></div>
+    <div><pre class="out">Let's think step by step. Start: 23. After lunch: 23 − 20 = 3. Made 6 more: 3 + 6 = 9.
+Answer: 9</pre><p class="small c3">✅ With chain of thought</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Why it works</div><h2>Thinking out loud = extra compute + a scratchpad</h2>
+  <div class="cols">
+    <div class="card"><ul><li>Each token gets a fixed amount of computation (Session 4)</li><li>More tokens before the answer = <b>more total compute</b></li><li>Intermediate results are <b>written down</b>, so later tokens can attend to them</li><li>The critical point (Session 19) moves <b>after</b> the reasoning</li></ul></div>
+    <div class="note">Chain of thought (CoT) = prompting the model to produce intermediate reasoning steps before the final answer. "Let's think step by step." (Kojima et al., 2022; Wei et al., 2022)</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Variants</div><h2>The chain-of-thought family</h2>
+  <div class="cols">
+    <div class="card"><h3>Zero-shot CoT</h3>"Think step by step before answering."</div>
+    <div class="card"><h3>Few-shot CoT</h3>Examples that show the reasoning, not just the answer.</div>
+    <div class="card"><h3>Self-consistency</h3>Sample 5–10 reasoning paths (temperature &gt; 0), take a <b>majority vote</b>.</div>
+    <div class="card"><h3>Reasoning models</h3>Trained to think at length before answering, with CoT built in. Prompt them simply; don't over-instruct the steps.</div>
+  </div>
+  <div class="warn">CoT costs more tokens and time. It isn't needed for simple lookups or classification on easy inputs. And the written reasoning isn't always <i>faithful</i> to how the model actually decided.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 15 min</div><h2>CoT vs no CoT: predict and test</h2>
+  <div class="try">Solve each in your notebook, once instantly (gut answer) and once step by step. Which ones did the steps change?<br>1) A bat and a ball cost ₹110. The bat costs ₹100 more than the ball. How much is the ball?<br>2) If 5 machines make 5 widgets in 5 minutes, how long do 100 machines take to make 100 widgets?<br>3) Ravi is taller than Sita. Sita is taller than Arjun. Is Arjun taller than Ravi?</div>
+  <div class="card step small">Answers: ₹5 · 5 minutes · No. Humans also need "chain of thought" for tricky questions. At home, try them on a chatbot with and without "answer in one word".</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 24: write this down</h2>
+  <div class="note"><ol><li>CoT = make the model write intermediate steps before the answer.</li><li>Works because of more compute per answer + a written scratchpad.</li><li>Variants: zero-shot, few-shot CoT, self-consistency, reasoning models.</li><li>Costs tokens; not always needed; not always faithful.</li></ol></div>
+  <div class="card"><b class="c3">HW11:</b> 10 reasoning puzzles × (no CoT / CoT) on a chatbot. Table + accuracy for each.</div>
+</section>
+
+<!-- ===================== SESSION 25 ===================== -->
+<section class="slide section" id="s25">
+  <div class="kicker">Session 25 · Week 13</div>
+  <h1>ReAct and beyond</h1>
+  <p class="muted">ReAct: iterative reasoning and action · beyond ReAct</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–15</b>Reason + Act</div><div><b>15–32</b>Live: ReAct step-through</div><div><b>32–45</b>Beyond ReAct</div><div><b>45–60</b>Activity: write a trace</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Combine the last two sessions</div><h2>ReAct = Reasoning (CoT) + Acting (tools), in a loop</h2>
+  <div class="flow" style="margin-top:20px"><div>💭 <b>Thought</b><br><span class="small">What do I know? What do I need?</span></div><div class="b2">🛠 <b>Action</b><br><span class="small">Call a tool</span></div><div class="b3">👀 <b>Observation</b><br><span class="small">Tool result</span></div><div class="b4">🔁 Repeat… then ✅ <b>Answer</b></div></div>
+  <p class="small muted center" style="margin-top:18px">Yao et al., 2022, "ReAct: Synergizing Reasoning and Acting in Language Models". This is the core loop of most AI agents today.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Live demo</div><h2>Watch an agent think and act</h2>
+  <iframe class="sim" src="../sims/react-agent.html"></iframe>
+  <aside class="notes">Step through "Umbrella + GST" one click at a time. Before each step, ask the class to predict the next Thought or Action. Then do "Can I skip Friday?": note how the agent discovers it needs 3 tool calls. Emphasize the colours: green Observations are written by YOUR code, not the model.</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">What can go wrong</div><h2>Agent failure modes</h2>
+  <div class="cols">
+    <div class="card"><ul><li>🔁 <b>Loops</b>: calls the same tool again and again</li><li>🎭 <b>Hallucinated observations</b>: invents a tool result instead of waiting</li><li>🧭 <b>Goal drift</b>: forgets the original question</li><li>💸 <b>Runaway cost</b>: 50 steps for a simple task</li></ul></div>
+    <div class="note">Guardrails: max steps, stop sequences after "Action:", your code (never the model) writes observations, log every step.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Beyond ReAct</div><h2>Newer agent patterns</h2>
+  <div class="cols">
+    <div class="card"><h3>📋 Plan-and-execute</h3>Make the full plan first, then execute steps (and re-plan if needed).</div>
+    <div class="card"><h3>🪞 Reflection</h3>After an attempt, critique it ("What went wrong?") and retry with the lesson.</div>
+    <div class="card"><h3>🌳 Tree of thoughts</h3>Explore several reasoning branches, evaluate them, keep the best.</div>
+    <div class="card"><h3>👥 Multi-agent</h3>Specialist agents (researcher, writer, reviewer) collaborate.</div>
+  </div>
+  <p class="small muted">Today's coding agents (Claude Code, Cursor, Copilot agent mode) are ReAct-style loops with excellent tools and lots of context engineering.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 15 min</div><h2>Write a ReAct trace by hand</h2>
+  <div class="try">Tools: <code>search_notices(query)</code>, <code>get_timetable(day)</code>, <code>calculator(expr)</code><br>User: "Is there any holiday next week, and if so, how many DBMS classes will I miss?"<br>Write the full Thought / Action / Observation trace (invent realistic observations) and the final answer. Max 4 tool calls.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 25: write this down</h2>
+  <div class="note"><ol><li>ReAct = Thought → Action → Observation, repeated, then Answer.</li><li>The model writes thoughts and actions; your code writes observations.</li><li>Guardrails: step limits, stop after Action, logging.</li><li>Beyond: plan-and-execute, reflection, tree of thoughts, multi-agent.</li></ol></div>
+</section>
+
+<!-- ===================== SESSION 26 ===================== -->
+<section class="slide section" id="s26">
+  <div class="kicker">Session 26 · Week 13</div>
+  <h1>Context for task-based interactions</h1>
+  <p class="muted">Sources for context · selecting and organizing context</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–20</b>What the agent must know</div><div><b>20–35</b>Selecting & organizing</div><div><b>35–52</b>Activity: context plan</div><div><b>52–60</b>Write-down</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Context engineering</div><h2>For agents, context is everything</h2>
+  <div class="note" style="font-size:28px">An agent's quality ≈ quality of what's in its context window at <b>each</b> step.</div>
+  <div class="cols3">
+    <div class="card"><h3>🎯 Task</h3>Goal, success criteria, constraints</div>
+    <div class="card"><h3>👤 User</h3>Who they are, preferences, permissions</div>
+    <div class="card"><h3>📜 History</h3>What's been said and done so far</div>
+    <div class="card"><h3>📚 Knowledge</h3>Retrieved docs, policies (RAG)</div>
+    <div class="card"><h3>🛠 Tool results</h3>Observations from previous steps</div>
+    <div class="card"><h3>⏰ Environment</h3>Date, time, location, app state</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Selecting context</div><h2>Not everything deserves a seat</h2>
+  <div class="cols">
+    <div class="card"><h3>Ask of every piece:</h3><ul><li>Is it <b>relevant</b> to the current step?</li><li>Is it still <b>true</b> (fresh)?</li><li>Can it be <b>shorter</b> (summary, key fields only)?</li><li>Is the user <b>allowed</b> to see it?</li></ul></div>
+    <div class="card"><h3>Common trimming moves</h3><ul><li>Summarize old turns (Session 13)</li><li>Keep only the last N tool results in full</li><li>Return only needed fields from APIs</li><li>Retrieve on demand instead of preloading</li></ul></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Organizing context</div><h2>A well-organized agent prompt</h2>
+  <pre class="sys">[SYSTEM] You are CampusBuddy… rules… tool-use policy…        ← stable, top
+[USER PROFILE] Ravi, ECE 2nd yr, hostel B                       ← short facts
+[RELEVANT POLICIES] &lt;doc&gt;Attendance ≥ 75%…&lt;/doc&gt;             ← retrieved
+[CONVERSATION SUMMARY] Asked about fees earlier (resolved)
+[RECENT MESSAGES] …last 4 turns verbatim…
+[CURRENT REQUEST] "Can I skip Friday?"                          ← refocus, end</pre>
+  <div class="note">Stable things first, the specific request last (anatomy from Session 14). Label every section.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 15 min</div><h2>Make a context plan</h2>
+  <div class="try">For "<b>MessMate</b>", a bot that helps students pick meals, report issues and check the menu:<br>1) List every source of context it could use<br>2) Mark each one: always / on demand / never<br>3) Draw the organized prompt layout (like the previous slide)<br>4) What gets summarized after 20 messages?</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 26: write this down</h2>
+  <div class="note"><ol><li>Context sources: task, user, history, knowledge, tool results, environment.</li><li>Select by relevance, freshness, size and permission.</li><li>Organize: stable at the top, specific request at the end, labelled sections.</li></ol></div>
+</section>
+
+<!-- ===================== SESSION 27 ===================== -->
+<section class="slide section" id="s27">
+  <div class="kicker">Session 27 · Week 14</div>
+  <h1>Building a conversational agent</h1>
+  <p class="muted">Architecture · managing conversations · user experience</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–20</b>Architecture</div><div><b>20–32</b>Managing long conversations</div><div><b>32–45</b>UX that builds trust</div><div><b>45–60</b>Activity: design critique</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Architecture</div><h2>What happens when the user hits "send"</h2>
+  <div class="flow" style="gap:38px">
+    <div>💬 Message</div>
+    <div class="b2">Assemble context<br><span class="small">system + memory + RAG + history</span></div>
+    <div class="b3">LLM</div>
+    <div class="b4">Tool call?<br><span class="small">yes → run → loop back</span></div>
+    <div class="b5">Reply + save history</div>
+  </div>
+  <pre class="code" style="margin-top:20px">while True:
+    reply = llm(build_context(history, user_msg))
+    if reply.tool_call: history.append(run_tool(reply.tool_call)); continue
+    history.append(reply); show(reply); break</pre>
+</section>
+
+<section class="slide">
+  <div class="kicker">Managing conversations</div><h2>The conversation keeps growing. The window doesn't.</h2>
+  <div class="cols3">
+    <div class="card"><h3>✂️ Sliding window</h3>Keep the last N turns. Simple, but forgets early facts.</div>
+    <div class="card"><h3>📝 Summarize</h3>Replace old turns with a rolling summary.</div>
+    <div class="card"><h3>🗃️ Memory store</h3>Save key facts ("allergic to peanuts") and retrieve them when relevant.</div>
+  </div>
+  <div class="note">Also manage: topic switches, "start over", and what happens when the user corrects the bot ("No, I meant ECE, not EEE").</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">User experience</div><h2>Good AI UX = trust</h2>
+  <div class="cols">
+    <div class="card"><ul><li>⚡ <b>Stream</b> the answer token by token</li><li>👀 <b>Show what it's doing</b>: "Checking your timetable…"</li><li>📎 <b>Cite sources</b></li><li>✅ <b>Confirm</b> before actions with consequences</li></ul></div>
+    <div class="card"><ul><li>🧭 <b>Set expectations</b>: what it can and can't do</li><li>🙋 <b>Easy handoff</b> to a human</li><li>↩️ Allow <b>undo / edit / regenerate</b></li><li>🤷 <b>Fail gracefully</b>: "I couldn't find that" beats a confident guess</li></ul></div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 15 min</div><h2>Design critique</h2>
+  <div class="try">Think of a real chatbot you've used (bank, food delivery, telecom, college portal).<br>1) Score it 1–5 on each UX point from the previous slide.<br>2) Describe one frustrating moment. Which principle was broken?<br>3) Sketch the improved screen in your notebook.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 27: write this down</h2>
+  <div class="note"><ol><li>Agent loop: assemble context → LLM → tools? → reply → save.</li><li>Long chats: sliding window, summarization, memory store.</li><li>UX: stream, show progress, cite, confirm, set expectations, hand off, fail gracefully.</li></ol></div>
+  <div class="card"><b class="c3">Mini-project P2:</b> Build a no-code chatbot (Google AI Studio system prompt, or a custom Gem/GPT) for one campus use case; document the system prompt + 10 test conversations.</div>
+</section>
+
+<!-- ===================== SESSION 28 ===================== -->
+<section class="slide section" id="s28">
+  <div class="kicker">Session 28 · Week 14</div>
+  <h1>Workflows vs agents</h1>
+  <p class="muted">Would a conversational agent suffice? · basic LLM workflows · assembling the workflow · capstone kickoff</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–15</b>Agent or workflow?</div><div><b>15–35</b>5 workflow patterns</div><div><b>35–45</b>Assemble a workflow</div><div><b>45–60</b>Capstone kickoff</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Would a conversational agent suffice?</div><h2>Not every problem needs an agent</h2>
+  <div class="cols">
+    <div class="card"><h3>🤖 Agent</h3>Open-ended, unpredictable steps, the user steers. <i>"Help me plan my semester."</i><br><span class="small muted">Flexible, but harder to test, slower, costlier.</span></div>
+    <div class="card"><h3>⚙️ Workflow</h3>Known steps in a fixed order, code steers. <i>"Turn every uploaded lecture into notes + quiz."</i><br><span class="small muted">Predictable, testable, cheaper.</span></div>
+  </div>
+  <div class="note">Rule: use the <b>simplest</b> thing that works. Single prompt → workflow → agent, in that order.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Basic LLM workflows</div><h2>Five patterns you'll see everywhere</h2>
+  <div class="cols">
+    <div class="card"><h3>1. Prompt chaining</h3>Output of step 1 → input of step 2 (outline → draft → polish)</div>
+    <div class="card"><h3>2. Routing</h3>Classify first, then send to a specialized prompt (fees → fee bot)</div>
+    <div class="card"><h3>3. Parallelization</h3>Split work or vote (summarize 10 chapters at once)</div>
+    <div class="card"><h3>4. Orchestrator–workers</h3>One LLM plans and assigns subtasks to others</div>
+  </div>
+  <div class="card"><h3>5. Evaluator–optimizer</h3>One LLM writes, another critiques, then revise until it passes</div>
+  <aside class="notes">This taxonomy follows Anthropic's "Building effective agents" (Dec 2024), which is free to read and great for students.</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Assembling the workflow</div><h2>Example: Placement Prep Pipeline</h2>
+  <div class="flow" style="gap:36px">
+    <div>📄 Resume PDF</div>
+    <div class="b2">① Extract → JSON<br><span class="small">structured doc, Unit III</span></div>
+    <div class="b3">② Match with JD<br><span class="small">analytic report</span></div>
+    <div class="b4">③ Generate 10 questions<br><span class="small">few-shot</span></div>
+    <div class="b5">④ Mock interview<br><span class="small">conversational agent</span></div>
+  </div>
+  <div class="note" style="margin-top:24px">Each step = one focused prompt you can <b>test separately</b>. Check outputs between steps (validate JSON, etc.) before passing them on.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Capstone kickoff</div><h2>Your capstone: build an LLM-powered app</h2>
+  <div class="cols">
+    <div class="card"><h3>Must include (CO5)</h3><ul><li>A clear user and problem</li><li>An engineered system prompt</li><li>At least 2 of: RAG · few-shot · tools · workflow · structured output</li><li>A test set of 20+ cases with measured results (Unit V)</li><li>A security check (Unit V)</li></ul></div>
+    <div class="card"><h3>Allowed build paths</h3><ul><li><b>No-code</b>: AI Studio, custom Gems/GPTs, NotebookLM, n8n / Zapier / Make</li><li><b>Low-code</b>: Python + free API (Gemini, Groq), Streamlit</li><li><b>Local</b>: Ollama + an open model</li></ul></div>
+  </div>
+  <div class="note">Before Session 30: 1-page proposal (problem, user, workflow diagram, techniques, test plan). Demos: Sessions 35–36.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Unit IV: the ideas to remember</h2>
+  <div class="note"><ol><li>Tools give LLMs eyes and hands; your code executes.</li><li>Tool descriptions are prompts: clear, few params, safe.</li><li>CoT gives room to think; ReAct = think + act in a loop.</li><li>Context engineering: select, trim, organize.</li><li>Conversational agents need memory management and trustworthy UX.</li><li>Prefer workflows (chain, route, parallel, orchestrate, evaluate) when steps are known.</li></ol></div>
+  <div class="card"><b class="c3">Assignment A4 (Unit IV):</b> Workflow design doc + working prototype of one step. See ASSIGNMENTS.md.</div>
+</section>
+
+</div><script src="deck.js"></script></body></html>

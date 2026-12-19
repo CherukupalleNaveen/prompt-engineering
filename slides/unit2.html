@@ -1,0 +1,487 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Unit II — Core Prompt Engineering Techniques</title>
+<link rel="stylesheet" href="deck.css"></head><body><div class="deck">
+
+<section class="slide title-slide">
+  <div class="kicker">Prompt Engineering · Unit II</div>
+  <h1>Core <span class="grad">Prompting</span> Techniques</h1>
+  <p class="muted" style="font-size:28px">What goes into a prompt, where it comes from, and how to assemble it.</p>
+</section>
+
+<!-- ===================== SESSION 9 ===================== -->
+<section class="slide section" id="s9">
+  <div class="kicker">Session 9 · Week 5</div>
+  <h1>Sources of content & clear questions</h1>
+  <p class="muted">Sources of content · static content · clarifying your question</p>
+  <div class="agenda"><div><b>0–5</b>Unit I flashback</div><div><b>5–18</b>Static vs dynamic content</div><div><b>18–35</b>Clarifying your question</div><div><b>35–52</b>Activity: prompt surgery</div><div><b>52–60</b>Write-down</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Recall the loop</div><h2>Your code builds the prompt from pieces</h2>
+  <div class="flow"><div>User request</div><div class="b2"><b>Prompt assembly</b><br><span class="small">← Unit II lives here</span></div><div class="b3">LLM</div><div class="b4">Output → user</div></div>
+  <div class="cols" style="margin-top:24px">
+    <div class="card"><h3>📌 Static content</h3>Same for every request: instructions, role, rules, fixed examples, output format.</div>
+    <div class="card"><h3 class="c2">🔄 Dynamic content</h3>Changes per request: the user's question, their profile, today's date, retrieved documents, chat history.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Example: a college help-desk bot</div><h2>Spot the static and dynamic parts</h2>
+  <pre class="prompt"><span class="seg s1">You are the help-desk assistant for Sunrise Institute. Be polite and brief.
+Only answer using the documents provided. If unsure, say you don't know.</span>
+<span class="seg s2">Today's date: 10 Dec 2026. Student: Ravi, 2nd year ECE.</span>
+<span class="seg s2">Documents:
+&lt;doc&gt;Attendance: minimum 75% per course…&lt;/doc&gt;</span>
+<span class="seg s1">Question:</span> <span class="seg s2">Can I write the exam with 70% attendance?</span>
+<span class="seg s1">Answer:</span></pre>
+  <p><span class="seg s1">blue = static</span> · <span class="seg s2">pink = dynamic</span></p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Static content · clarifying your question</div><h2>Vague in → vague out</h2>
+  <div class="cols">
+    <div class="bad">"Summarize this report."</div>
+    <div class="good">"Summarize this 3-page lab report in 5 bullet points for my professor, who has 30 seconds. Lead with the result, then the method. Skip the theory section."</div>
+  </div>
+  <div class="note step">The model can't ask you follow-up questions (usually). So answer them <b>before</b> it needs to ask.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">The clarity checklist</div><h2>Answer these 6 questions in every prompt</h2>
+  <div class="cols3">
+    <div class="card"><h3>🎯 Goal</h3>What should the output achieve?</div>
+    <div class="card"><h3>👥 Audience</h3>Who will read it? What do they know?</div>
+    <div class="card"><h3>📦 Format</h3>Bullets, table, JSON, email, code?</div>
+    <div class="card"><h3>📏 Length</h3>Words, lines, number of items?</div>
+    <div class="card"><h3>🎨 Tone / style</h3>Formal, friendly, technical, simple?</div>
+    <div class="card"><h3>🚧 Constraints</h3>What to avoid? What must be included?</div>
+  </div>
+  <div class="note">Mnemonic: <b>G-A-F-L-T-C</b>, or "<b>G</b>ood <b>A</b>nswers <b>F</b>ollow <b>L</b>ogical <b>T</b>houghtful <b>C</b>larity".</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Clarifying techniques</div><h2>Three tricks the pros use</h2>
+  <div class="cols3">
+    <div class="card"><h3>1. Define terms</h3>"By 'short' I mean under 100 words."</div>
+    <div class="card"><h3>2. Say what NOT to do, plus what to do instead</h3>"Don't use jargon; when a technical word is needed, explain it in brackets."</div>
+    <div class="card"><h3>3. Let it ask you</h3>"Before answering, ask me up to 3 questions if anything is unclear."</div>
+  </div>
+  <aside class="notes">Trick 3 is powerful for students: it makes the chatbot interview them. Demo live if you have internet: "Help me plan my mini project. Ask me 3 questions first."</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 15 min</div><h2>Prompt surgery</h2>
+  <div class="try">Each weak prompt fails at least 3 items of the G-A-F-L-T-C checklist. Rewrite them in your notebook and label which items you fixed.</div>
+  <div class="cols3">
+    <div class="bad">"Make a timetable for me."</div>
+    <div class="bad">"Write code for login."</div>
+    <div class="bad">"Tell me about the stock market."</div>
+  </div>
+  <aside class="notes">Get 3 groups to read out answers. Peer score: 1 point for each checklist item covered.</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 9: write this down</h2>
+  <div class="note"><ol><li>A prompt = <b>static</b> parts (same every time) + <b>dynamic</b> parts (per request).</li><li>Clarity checklist: <b>Goal · Audience · Format · Length · Tone · Constraints</b>.</li><li>Define vague words; give "do instead" alongside "don't"; let the model ask questions.</li></ol></div>
+  <div class="card"><b class="c2">Exit ticket:</b> Rewrite "explain DBMS" using all 6 checklist items.<br><b class="c3">HW6:</b> Prompt surgery worksheet (5 prompts) in ASSIGNMENTS.md.</div>
+</section>
+
+<!-- ===================== SESSION 10 ===================== -->
+<section class="slide section" id="s10">
+  <div class="kicker">Session 10 · Week 5</div>
+  <h1>Few-shot prompting</h1>
+  <p class="muted">Teaching by example, inside the prompt</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–20</b>Zero / one / few-shot</div><div><b>20–35</b>Pitfalls: what models copy</div><div><b>35–52</b>Activity: build a classifier</div><div><b>52–60</b>Write-down</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Show, don't just tell</div><h2>Zero-shot vs few-shot</h2>
+  <div class="cols">
+    <div><h3>Zero-shot</h3><pre class="prompt">Classify the sentiment of this food review:
+"Biryani was cold but the raita was great."</pre><pre class="out">The sentiment of this review is mixed. While the customer was disappointed…</pre></div>
+    <div><h3 class="c3">Few-shot</h3><pre class="prompt">Review: "Loved the paneer tikka!" → Positive
+Review: "Waited 2 hours, food stale." → Negative
+Review: "Okay taste, decent price." → Neutral
+Review: "Biryani was cold but the raita was great." →</pre><pre class="out"> Mixed</pre></div>
+  </div>
+  <p class="step">Examples teach <b>format, labels, length and style</b> all at once, often better than paragraphs of instructions.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Why it works</div><h2>Remember: the model completes documents</h2>
+  <div class="note">A few-shot prompt creates a <b>pattern</b>. The most likely continuation of a pattern is <b>more of the same pattern</b>. (GPT-3's 2020 paper was titled "Language Models are Few-Shot Learners".)</div>
+  <div class="cols3">
+    <div class="card"><h3>0-shot</h3>Instruction only. Fast and cheap, less control.</div>
+    <div class="card"><h3>1-shot</h3>One example. Fixes the format.</div>
+    <div class="card"><h3>Few-shot (3–8)</h3>Fixes format and covers variety and edge cases.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Pitfalls</div><h2>Models copy <i>everything</i> about your examples</h2>
+  <div class="cols">
+    <div class="card"><ul><li><b>Length</b>: all short examples → short answers</li><li><b>Label bias</b>: 4 positives, 1 negative → over-predicts positive</li><li><b>Recency</b>: the last example has extra influence</li><li><b>Surface features</b>: copies names, topics, phrases</li></ul></div>
+    <div class="note">Make examples <b>diverse</b>, <b>balanced</b>, <b>shuffled</b> and <b>representative</b> of real inputs. Include a tricky edge case.</div>
+  </div>
+  <div class="ask step">If all my examples are about pizza, what might happen with a review of a hospital?</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Live demo</div><h2>What label comes next?</h2>
+  <iframe class="sim" src="../sims/next-token.html?s=cls&lp=1"></iframe>
+  <aside class="notes">Show that "Negative" and "negative" are both candidates. Few-shot examples with a consistent label spelling concentrate probability onto one form. Tie-in to Unit III (classification with logprobs).</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 15 min</div><h2>Build a few-shot classifier on paper</h2>
+  <div class="try">Task: classify student emails to the department into <b>Leave · Fees · Exam · Placement · Other</b>.<br>1) Write a 5-shot prompt (balanced, varied).<br>2) Swap notebooks with a neighbour. They write 3 <i>tricky</i> test emails. Would your prompt handle them?</div>
+  <div class="card step small">Tricky example: "I missed the exam because I was sick. Can I get leave approved?" (Exam or Leave? Your examples must teach the rule.)</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 10: write this down</h2>
+  <div class="note"><ol><li>Few-shot = examples inside the prompt; the model continues the pattern.</li><li>Examples teach format, labels, length and style.</li><li>Models copy everything, so keep examples diverse, balanced and shuffled, with edge cases.</li></ol></div>
+  <div class="card"><b class="c2">Exit ticket:</b> Give one reason a few-shot prompt might be biased.<br><b class="c3">HW7:</b> Build a 0-shot and a 5-shot version of the email classifier; test both on 10 emails; report accuracy.</div>
+</section>
+
+<!-- ===================== SESSION 11 ===================== -->
+<section class="slide section" id="s11">
+  <div class="kicker">Session 11 · Week 6</div>
+  <h1>Dynamic content</h1>
+  <p class="muted">Dynamic content · finding dynamic context</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–20</b>Why static isn't enough</div><div><b>20–35</b>Where context comes from</div><div><b>35–50</b>Activity: context hunt</div><div><b>50–60</b>Write-down</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">The problem</div><h2>The model doesn't know what it doesn't know</h2>
+  <div class="cols">
+    <div class="card"><span class="emoji">🗓️</span><h3>Frozen in time</h3>Training data stops at a <b>cutoff date</b>. It doesn't know today's date, today's news or your latest results.</div>
+    <div class="card"><span class="emoji">🔒</span><h3>Never saw your data</h3>Your college handbook, your company's code, your bank statement: none of it was in training.</div>
+  </div>
+  <div class="note step"><b>Dynamic content</b> = information your app fetches at request time and inserts into the prompt.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Finding dynamic context</div><h2>Where does dynamic context come from?</h2>
+  <div class="cols3">
+    <div class="card"><h3>👤 User & session</h3>Profile, preferences, conversation history, current page or file</div>
+    <div class="card"><h3>🗄️ Your systems</h3>Databases, APIs (weather, orders, attendance), internal docs</div>
+    <div class="card"><h3>🌐 Search</h3>Web search, document search over PDFs and notes</div>
+    <div class="card"><h3>⏰ Environment</h3>Date, time, location, device</div>
+    <div class="card"><h3>🔧 Tool results</h3>Outputs from code, calculators, other models</div>
+    <div class="card"><h3>🧠 Memory</h3>Summaries of past chats, saved facts</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Real-world example</div><h2>How an AI code assistant picks context</h2>
+  <div class="flow"><div>You type in <code>app.py</code></div><div class="b2">Gather candidates: open tabs, imported files, similar code</div><div class="b3">Score by relevance, trim to budget</div><div class="b4">Build prompt → complete your code</div></div>
+  <p class="muted small" style="margin-top:20px">Berryman & Ziegler built GitHub Copilot. Most of the "magic" was choosing <b>which snippets</b> of your other files to put into the prompt.</p>
+  <div class="note">Rule: the right 500 tokens beat the wrong 50,000 tokens.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Trade-offs</div><h2>Choosing what dynamic context to fetch</h2>
+  <table><tr><th>Question</th><th>Why it matters</th></tr>
+    <tr><td>Is it <b>relevant</b> to this request?</td><td>Irrelevant text distracts the model</td></tr>
+    <tr><td>Is it <b>fresh</b>?</td><td>Stale data produces wrong answers</td></tr>
+    <tr><td>How <b>fast</b> can we get it?</td><td>Users won't wait 10 seconds</td></tr>
+    <tr><td>How many <b>tokens</b>?</td><td>Cost and context limits</td></tr>
+    <tr><td>Is it <b>safe / private</b>?</td><td>Don't leak other users' data</td></tr></table>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 12 min</div><h2>Context hunt</h2>
+  <div class="try">For each app, list the <b>dynamic context</b> it needs, where you'd get it, and one piece you should NOT include:<br>1) A food-delivery support bot ("where's my order?")<br>2) A "plan my study week" assistant<br>3) An AI that drafts replies to WhatsApp group messages</div>
+  <div class="card step small">e.g. 1) order status (orders DB), restaurant ETA (API), user's past complaints (CRM). Exclude: other customers' data, payment card numbers.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 11: write this down</h2>
+  <div class="note"><ol><li>Models have a knowledge <b>cutoff</b> and never saw your private data.</li><li>Dynamic content is fetched per request: user, systems, search, environment, tools, memory.</li><li>Choose context for relevance, freshness, speed, size and privacy.</li></ol></div>
+  <div class="card"><b class="c2">Exit ticket:</b> Name 3 sources of dynamic context for a college chatbot.</div>
+</section>
+
+<!-- ===================== SESSION 12 ===================== -->
+<section class="slide section" id="s12">
+  <div class="kicker">Session 12 · Week 6</div>
+  <h1>Retrieval-Augmented Generation</h1>
+  <p class="muted">RAG: give the model an open-book exam</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–18</b>The RAG pipeline</div><div><b>18–35</b>Live RAG simulator</div><div><b>35–50</b>Activity: human RAG</div><div><b>50–60</b>Write-down</div></div>
+</section>
+
+<section class="slide center">
+  <p class="big">Closed-book exam 😰 vs <span class="grad">open-book exam</span> 😎</p>
+  <p class="muted" style="font-size:28px">RAG = letting the model look up the right pages <i>before</i> it answers.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">The pipeline</div><h2>RAG in two phases</h2>
+  <div class="card"><b class="c4">Phase 1: Indexing (once)</b><div class="flow" style="margin-top:8px"><div>📄 Documents</div><div class="b2">✂️ Chunk</div><div class="b3">🔢 Embed</div><div class="b4">🗄️ Vector DB</div></div></div>
+  <div class="card"><b class="c4">Phase 2: Every question</b><div class="flow" style="margin-top:8px"><div>❓ Question</div><div class="b2">🔢 Embed</div><div class="b3">🔍 Find top-k similar chunks</div><div class="b4">🧩 Put them in the prompt</div><div class="b5">🤖 Answer + cite</div></div></div>
+  <aside class="notes">Connect to Session 5: embeddings put similar meaning close together. Retrieval = "find the chunks whose vectors are nearest to the question's vector".</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Live demo</div><h2>RAG simulator: Sunrise Institute help-desk</h2>
+  <iframe class="sim" src="../sims/rag.html"></iframe>
+  <aside class="notes">1) attendance with RAG → correct, cited. 2) Untick "use RAG" → confident generic guess (hallucination). 3) "out-of-scope" → "I don't know" (good behaviour). 4) Set top-k=1 vs 3 and discuss: more context = more recall but more noise and cost. This sim uses keyword scoring; real systems use embeddings, often combined with keywords ("hybrid search").</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">The RAG prompt</div><h2>The prompt template is the heart of RAG</h2>
+  <pre class="prompt">You are the help-desk assistant. Answer ONLY from the documents below.
+Cite the document title in [brackets]. If the answer is not there, say "I don't know."
+
+&lt;doc title="Attendance policy"&gt;Students must maintain at least 75%…&lt;/doc&gt;
+&lt;doc title="Re-evaluation"&gt;…&lt;/doc&gt;
+
+Question: Can I write the exam with 70% attendance?
+Answer:</pre>
+  <div class="note">Three must-haves: <b>grounding rule</b> · <b>clearly delimited sources</b> · <b>permission to say "I don't know"</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Getting it right</div><h2>Where RAG goes wrong</h2>
+  <div class="cols">
+    <div class="card"><h3>Retrieval problems</h3><ul><li>Chunks too big (noise) or too small (lost meaning)</li><li>Question words ≠ document words ("fees" vs "charges")</li><li>Right doc ranked #6 when you only keep top-3</li></ul></div>
+    <div class="card"><h3>Generation problems</h3><ul><li>Model ignores the docs and uses its own memory</li><li>Mixes up two documents</li><li>Answers anyway when docs are irrelevant</li></ul></div>
+  </div>
+  <div class="note">Lexical search (keywords, BM25) + neural search (embeddings) = <b>hybrid</b>, usually the best of both.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 15 min</div><h2>Human RAG</h2>
+  <div class="try">Groups of 4: <b>Retriever</b>, <b>Prompt-builder</b>, <b>LLM</b>, <b>Judge</b>.<br>Use the 8 handbook paragraphs from the RAG simulator (printed or on screen). Another group asks a question. The Retriever picks the 2 best paragraphs, the Prompt-builder writes the prompt, the LLM answers <i>only</i> from it, and the Judge checks: grounded? cited? correct?</div>
+  <aside class="notes">Print or show 6–8 short policy paragraphs (you can reuse the 8 docs from the simulator). Rotate roles once. Students experience exactly where each stage can fail.</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 12: write this down</h2>
+  <div class="note"><ol><li>RAG = Retrieve relevant chunks → Augment the prompt → Generate a grounded answer.</li><li>Index once (chunk → embed → store); retrieve top-k per question.</li><li>The prompt must say: use only these docs, cite, say "I don't know".</li></ol></div>
+  <div class="card"><b class="c2">Exit ticket:</b> Why does RAG reduce hallucinations? Why doesn't it eliminate them?<br><b class="c3">Mini-project P1:</b> "Ask my notes": use NotebookLM (free) on your own lecture notes; test 10 questions; report grounded vs wrong.</div>
+</section>
+
+<!-- ===================== SESSION 13 ===================== -->
+<section class="slide section" id="s13">
+  <div class="kicker">Session 13 · Week 7</div>
+  <h1>Summarization</h1>
+  <p class="muted">Fitting big content into small windows, for a purpose</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–20</b>Why summarize inside apps</div><div><b>20–35</b>Hierarchical + task-specific</div><div><b>35–52</b>Activity: summary relay</div><div><b>52–60</b>Write-down</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Why summarize?</div><h2>When the content won't fit (or shouldn't)</h2>
+  <div class="cols3">
+    <div class="card"><span class="emoji">📚</span><h3>Too big</h3>A 300-page textbook won't fit in the context window.</div>
+    <div class="card"><span class="emoji">💸</span><h3>Too costly</h3>Sending 100K tokens per question is slow and expensive.</div>
+    <div class="card"><span class="emoji">🎯</span><h3>Too noisy</h3>Long context buries the important bits ("lost in the middle").</div>
+  </div>
+  <div class="note">Summaries are a form of <b>compressed context</b>: the model's notes to itself.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Technique 1</div><h2>Hierarchical (map → reduce) summarization</h2>
+  <div class="flow v" style="gap:24px">
+    <div>📖 Book → split into chapters (chunks)</div>
+    <div class="b2">Summarize each chapter separately (<b>map</b>, can run in parallel)</div>
+    <div class="b3">Summarize the summaries (<b>reduce</b>), repeat until it fits</div>
+  </div>
+  <div class="warn" style="margin-top:22px">Each level loses detail. Errors at the bottom spread upward ("summary drift").</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Technique 2</div><h2>Task-specific summaries beat generic ones</h2>
+  <div class="cols">
+    <div class="bad">"Summarize this 40-message WhatsApp group chat."</div>
+    <div class="good">"From this class group chat, list only: (1) deadlines with dates, (2) room changes, (3) anything the professor said. Ignore memes and greetings."</div>
+  </div>
+  <div class="note step">A summary is always <b>for</b> something. Tell the model what the summary will be used for, and it keeps what matters for that.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Summarizing conversations</div><h2>Rolling summaries keep long chats alive</h2>
+  <pre class="sys">[Summary of earlier conversation]
+Student (Ravi, ECE) is preparing for a DBMS exam on 15 Dec. Already covered:
+normalization (understood), joins (confused about outer joins).
+Prefers short examples.
+
+[Recent messages]
+User: Okay, explain LEFT JOIN again with a cricket example?</pre>
+  <p class="small muted">Old turns are replaced by a summary; recent turns stay word-for-word. We'll reuse this in Unit IV.</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 15 min</div><h2>Summary relay (map-reduce by hand)</h2>
+  <div class="try">Each row gets one paragraph of a long article (handout or screen). <br>1) Each student: summarize your paragraph in <b>1 sentence</b> (map).<br>2) Each row: combine into a <b>3-sentence</b> row summary (reduce).<br>3) Class: combine the row summaries into a <b>tweet</b> (280 chars).<br>Compare the tweet with the original. What was lost?</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 13: write this down</h2>
+  <div class="note"><ol><li>Summarize when content is too big, too costly or too noisy.</li><li>Hierarchical: summarize chunks, then summaries (map → reduce). Watch for drift.</li><li>Always summarize <b>for a purpose</b>; say what to keep and what to drop.</li><li>Rolling summaries keep long conversations inside the window.</li></ol></div>
+  <div class="card"><b class="c2">Exit ticket:</b> Write a task-specific summary prompt for a 1-hour lecture transcript.</div>
+</section>
+
+<!-- ===================== SESSION 14 ===================== -->
+<section class="slide section" id="s14">
+  <div class="kicker">Session 14 · Week 7</div>
+  <h1>Anatomy of the ideal prompt</h1>
+  <p class="muted">Prompt structure · what kind of document? · advice conversation · analytic report · structured document</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–20</b>The 4-part anatomy</div><div><b>20–40</b>3 document types</div><div><b>40–52</b>Activity: pick the document</div><div><b>52–60</b>Write-down</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Anatomy</div><h2>The ideal prompt has a shape</h2>
+  <pre class="prompt"><span class="seg s1">[INTRODUCTION] You are a placement mentor. This is a resume review for a 3rd-year CSE student.</span>
+<span class="seg s5">[CONTEXT] Resume: …  Target job description: …  Company: …</span>
+<span class="seg s2">[REFOCUS] Now, considering the job description above, list the top 3 gaps in the resume and how to fix each.</span>
+<span class="seg s4">[TRANSITION] ## Resume Review
+1.</span></pre>
+  <div class="cols4 small">
+    <div class="card"><b class="c1">Introduction</b><br>What document is this? What's the goal?</div>
+    <div class="card"><b class="c5">Context</b><br>All the material (static and dynamic)</div>
+    <div class="card"><b class="c2">Refocus</b><br>Restate the exact question <i>after</i> long context</div>
+    <div class="card"><b class="c4">Transition</b><br>Start the answer so the model slides into it</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Why this shape?</div><h2>The valley of meh: lost in the middle</h2>
+  <div class="cols">
+    <svg viewBox="0 0 500 260" style="width:100%"><path d="M20,40 C120,230 380,230 480,30" fill="none" stroke="#f472b6" stroke-width="6"/><text x="10" y="25" fill="#38bdf8" font-size="18">start: strong</text><text x="360" y="20" fill="#38bdf8" font-size="18">end: strongest</text><text x="180" y="250" fill="#94a3b8" font-size="18">middle: weakest</text></svg>
+    <div class="note">Models pay most attention to the <b>beginning</b> and especially the <b>end</b> of the prompt. So: intro first, the question <b>restated at the end</b>, bulky context in the middle.</div>
+  </div>
+  <aside class="notes">Liu et al. 2023, "Lost in the Middle". Newer models are better at this, but the principle still holds and costs nothing to follow.</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">What kind of document?</div><h2>Pick the document type your answer lives in</h2>
+  <div class="cols3">
+    <div class="card"><span class="emoji">💬</span><h3>Advice conversation</h3>A dialogue where an expert helps someone. Natural for chat models.</div>
+    <div class="card"><span class="emoji">📊</span><h3>Analytic report</h3>A markdown report with headings. Good for reasoning and analysis.</div>
+    <div class="card"><span class="emoji">🧱</span><h3>Structured document</h3>JSON, XML, YAML, tables. Good when code must parse the output.</div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Type 1</div><h2>The advice conversation</h2>
+  <pre class="prompt">System: You are an experienced, friendly career counsellor for engineering students in India.
+User: I'm in 2nd year, CGPA 7.2, interested in data science but my branch is Mechanical. What should I focus on in the next 6 months? Give me a month-by-month plan.</pre>
+  <p>✅ Natural fit for chat models · ✅ Good for open-ended help · ⚠️ Output format is loose and harder to parse</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Type 2</div><h2>The analytic report</h2>
+  <pre class="prompt"># Mess Feedback Analysis: November 2026
+## Data
+&lt;342 student feedback comments&gt;
+## Method
+We grouped comments by theme and counted frequency.
+## Findings
+### Top 3 complaints
+1.</pre>
+  <p>✅ Headings guide the model step by step · ✅ Room for reasoning before conclusions · ✅ Easy to stop at the next heading</p>
+  <aside class="notes">Berryman & Ziegler favour the report format: it's a document type models know well, and markdown headings give natural boundaries for parsing (Unit III).</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Type 3</div><h2>The structured document</h2>
+  <div class="cols">
+    <pre class="prompt">Extract the details from this message into JSON.
+Message: "Hi, I'm Ananya from CSE 3rd year, my roll no is 21CS045. Need a bonafide certificate for a passport, urgently by Friday."
+JSON:
+{"name":</pre>
+    <pre class="out"> "Ananya", "branch": "CSE", "year": 3,
+ "roll_no": "21CS045",
+ "request": "bonafide certificate",
+ "purpose": "passport", "deadline": "Friday",
+ "urgent": true}</pre>
+  </div>
+  <p>✅ Your code can parse it directly · ⚠️ Less room for reasoning (add a "reasoning" field first if needed)</p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Activity · 12 min</div><h2>Pick the document</h2>
+  <div class="try">For each task, choose <b>advice / report / structured</b>, justify it, and write the first 3 lines of the prompt:<br>1) Turn 200 course-feedback forms into insights for the HOD<br>2) Extract event name, date and venue from club announcement posters' text<br>3) Help a nervous student prepare for their first viva</div>
+  <div class="card step small">Suggested: 1) analytic report · 2) structured (JSON) · 3) advice conversation</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Session 14: write this down</h2>
+  <div class="note"><ol><li>Ideal prompt: <b>Introduction → Context → Refocus → Transition</b>.</li><li>Models attend most to the start and end. Restate the question at the end.</li><li>Choose a document type: <b>advice conversation · analytic report · structured document</b>.</li></ol></div>
+  <div class="card"><b class="c2">Exit ticket:</b> Label the 4 anatomy parts in the resume-review prompt from memory.</div>
+</section>
+
+<!-- ===================== SESSION 15 ===================== -->
+<section class="slide section" id="s15">
+  <div class="kicker">Session 15 · Week 8</div>
+  <h1>Formatting & fitting it together</h1>
+  <p class="muted">Formatting snippets · formatting few-shot examples · relationships among prompt elements · Unit II recap</p>
+  <div class="agenda"><div><b>0–5</b>Recap</div><div><b>5–20</b>Formatting snippets & examples</div><div><b>20–38</b>Live: prompt builder & budget</div><div><b>38–50</b>Element relationships</div><div><b>50–60</b>Unit II quiz</div></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Formatting snippets</div><h2>Make each piece of context easy to recognize</h2>
+  <div class="cols">
+    <div class="bad small">Here's the policy attendance must be 75 percent and here's what the student said I was sick for 2 weeks and the previous chat was about fees…</div>
+    <pre class="prompt">## College policy
+&gt; Attendance must be at least 75%.
+
+## Student message
+"I was sick for 2 weeks."
+
+## Earlier in this conversation
+- Asked about fee deadline (answered)</pre>
+  </div>
+  <div class="note">Use <b>headings, quotes, code blocks or XML tags</b> to separate snippets. Say <b>where</b> each snippet came from. Be <b>consistent</b>.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Formatting few-shot examples</div><h2>Examples should look exactly like the final answer</h2>
+  <div class="cols">
+    <div class="bad small">Example: the review "great food" is positive. Another example, for "bad service" it would be negative.<br>Now: "cold pizza" →</div>
+    <pre class="prompt">&lt;review&gt;great food&lt;/review&gt;
+&lt;label&gt;Positive&lt;/label&gt;
+
+&lt;review&gt;bad service&lt;/review&gt;
+&lt;label&gt;Negative&lt;/label&gt;
+
+&lt;review&gt;cold pizza&lt;/review&gt;
+&lt;label&gt;</pre>
+  </div>
+  <div class="note">Identical delimiters, identical order, and the last example is left <b>open</b> where the answer goes.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Relationships among prompt elements</div><h2>Elements compete for space and attention</h2>
+  <div class="cols3">
+    <div class="card"><h3>📍 Position</h3>What goes near the end has the most influence.</div>
+    <div class="card"><h3>⭐ Priority</h3>The task and format are essential; old chat history is "nice to have".</div>
+    <div class="card"><h3>🔗 Dependency</h3>Some elements need others (an example refers to the format; a refocus refers to the context).</div>
+  </div>
+  <div class="note">Think of the context window as a <b>bag with limited space</b>: pack the most valuable items first, and shorten or drop low-value "elastic" items when space runs out.</div>
+</section>
+
+<section class="slide">
+  <div class="kicker">Live demo</div><h2>Prompt builder: anatomy + token budget</h2>
+  <iframe class="sim" src="../sims/prompt-builder.html"></iframe>
+  <aside class="notes">1) Show the full prompt and the checklist 6/6. 2) Drag the budget slider down to ~150 and watch chat history and syllabus drop first (lowest priority). 3) Untick "Task" and the checklist drops; ask what the model would do now. 4) Edit the few-shot example live with a student's suggestion.</aside>
+</section>
+
+<section class="slide">
+  <div class="kicker">Unit II quiz</div><h2>Quick-fire: which technique fixes it?</h2>
+  <ol>
+    <li class="step">Bot doesn't know the college's new fee deadline → <b class="c3">dynamic content / RAG</b></li>
+    <li class="step">Outputs have a different format every time → <b class="c3">few-shot examples / structured doc</b></li>
+    <li class="step">The 50-page manual doesn't fit → <b class="c3">summarization / retrieval</b></li>
+    <li class="step">Model ignores the question buried in long context → <b class="c3">refocus at the end</b></li>
+    <li class="step">Answers are too long and too technical → <b class="c3">clarify audience, length, constraints</b></li>
+  </ol>
+</section>
+
+<section class="slide">
+  <div class="kicker">Wrap-up</div><h2>Unit II: the ideas to remember</h2>
+  <div class="note"><ol><li>Prompt = static + dynamic content.</li><li>Clarity: Goal · Audience · Format · Length · Tone · Constraints.</li><li>Few-shot teaches by example; examples are copied, so keep them balanced.</li><li>RAG = retrieve → augment → generate, with grounding rules.</li><li>Anatomy: Intro → Context → Refocus → Transition; choose a document type.</li><li>Format snippets clearly; prioritize within the token budget.</li></ol></div>
+  <div class="card"><b class="c3">Assignment A2 (Unit II):</b> Build a "College FAQ bot" prompt with RAG (by hand or in NotebookLM / AI Studio) and test it on 15 questions. See ASSIGNMENTS.md.</div>
+</section>
+
+</div><script src="deck.js"></script></body></html>

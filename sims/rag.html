@@ -1,0 +1,63 @@
+<!doctype html><html><head><meta charset="utf-8"><title>RAG Simulator</title>
+<link rel="stylesheet" href="sim.css"><style>
+.doc{padding:8px 10px;border-radius:8px;margin:5px 0;border:1px solid var(--line);font-size:15px}
+.doc.top{border-color:var(--c3);background:rgba(163,230,53,.08)}
+.score{float:right;font-family:var(--mono);color:var(--c4)}
+#prompt{max-height:250px;overflow:auto;font-size:13px}
+.grid2>.card{max-height:calc(100vh - 150px);overflow:auto}
+.ans{font-size:19px;padding:10px;border-radius:10px}
+</style></head><body>
+<h1>📚 RAG Simulator <span class="muted small">— Retrieve → Augment the prompt → Generate</span></h1>
+<div class="row" style="margin:6px 0">
+  <input type="text" id="q" style="flex:1;font-size:18px" value="What is the minimum attendance needed to write exams?">
+  <label>top-k <input type="range" id="k" min="1" max="3" value="2" style="width:80px"> <b id="kv"></b></label>
+  <label><input type="checkbox" id="rag" checked> use RAG</label>
+</div>
+<div class="row small" style="margin-bottom:8px">Try:
+  <button data-q="What is the minimum attendance needed to write exams?">attendance</button>
+  <button data-q="Can I get my answer sheet re-evaluated and what is the fee?">re-evaluation</button>
+  <button data-q="What CGPA do I need for placements?">placements</button>
+  <button data-q="When does the library close on Sunday?">library</button>
+  <button data-q="Who won the 2011 cricket world cup?">out-of-scope</button>
+</div>
+<div class="grid2">
+  <div class="card"><h2>① Retrieve — "Sunrise Institute" handbook (8 docs)</h2><div id="docs"></div></div>
+  <div class="card"><h2>② Augmented prompt sent to the LLM</h2><pre id="prompt"></pre>
+    <h2 style="margin-top:10px">③ Answer <span class="small muted">(simulated)</span></h2><div id="ans" class="ans"></div></div>
+</div>
+<script src="sim.js"></script><script>
+const DOCS=[
+ ['Attendance policy','Students must maintain at least 75% attendance in each course to be eligible to write the end-semester exam. Medical leave with a certificate can condone up to 10%.'],
+ ['Library hours','The central library is open 8 AM to 10 PM on weekdays. On Sunday the library closes at 5 PM. During exam weeks it stays open until midnight.'],
+ ['Re-evaluation','Students can apply for re-evaluation of an answer sheet within 7 days of results. The re-evaluation fee is ₹500 per course.'],
+ ['Placement eligibility','To register for campus placements a student needs a minimum CGPA of 6.5 and no active backlogs.'],
+ ['Hostel rules','Hostel gates close at 9:30 PM. Late entry requires prior approval from the warden.'],
+ ['Scholarships','Merit scholarships cover 50% tuition for students with CGPA above 9.0 in the previous year.'],
+ ['Wi-Fi','Campus Wi-Fi requires login with your student ID. Each student may register two devices.'],
+ ['Canteen','The canteen serves breakfast 7:30-9:30 AM, lunch 12-2:30 PM and snacks till 7 PM.'],
+];
+const STOP=new Set('the a an is are to of for in on and or what do i my can get when does who how much need needed it be at with this that'.split(' '));
+const words=s=>s.toLowerCase().match(/[a-z0-9]+/g)?.filter(w=>!STOP.has(w))||[];
+const stem=w=>w.replace(/(ing|ed|es|s)$/,'');
+const DF={}; DOCS.forEach(d=>new Set(words(d.join(' ')).map(stem)).forEach(w=>DF[w]=(DF[w]||0)+1));
+// ponytail: keyword TF-IDF stands in for embedding search; same idea (score docs, keep top-k)
+function score(q,d){ const dw=words(d.join(' ')).map(stem); return words(q).map(stem).reduce((s,w)=>{ const tf=dw.filter(x=>x===w).length; return s+(tf?tf*Math.log(1+DOCS.length/DF[w]):0); },0); }
+function hl(text,q){ const qs=new Set(words(q).map(stem)); return esc(text).replace(/[A-Za-z0-9]+/g,w=>qs.has(stem(w.toLowerCase()))?`<mark>${w}</mark>`:w); }
+function run(){
+  const q=$('#q').value, k=+$('#k').value, useRag=$('#rag').checked; $('#kv').textContent=k;
+  const ranked=DOCS.map((d,i)=>({d,i,s:score(q,d)})).sort((a,b)=>b.s-a.s), top=ranked.slice(0,k).filter(r=>r.s>0);
+  $('#docs').innerHTML=ranked.map((r,n)=>`<div class="doc ${n<k&&r.s>0?'top':''}"><span class="score">${r.s.toFixed(2)}</span><b>${r.d[0]}</b><br>${hl(r.d[1],q)}</div>`).join('');
+  if (!useRag){
+    $('#prompt').textContent=`User: ${q}\nAssistant:`;
+    $('#ans').innerHTML=`<span style="color:var(--bad)">⚠ No documents.</span> "Most colleges usually require around 60–80%, and fees are typically Rs. 1000…" <br><span class="small muted">The model guesses from general training data. It sounds confident and could be wrong for THIS college.</span>`; return; }
+  $('#prompt').textContent=`You are the Sunrise Institute help-desk assistant.\nAnswer ONLY using the documents below. Cite the document title.\nIf the answer is not in the documents, say "I don't know".\n\n`+
+    top.map(r=>`<doc title="${r.d[0]}">\n${r.d[1]}\n</doc>`).join('\n')+`\n\nQuestion: ${q}\nAnswer:`;
+  if (!top.length){ $('#ans').innerHTML=`🤷 "I don't know. That isn't covered in the Sunrise Institute handbook."<br><span class="small muted">Good! Grounded systems should admit gaps instead of making things up.</span>`; return; }
+  // ponytail: "generation" = the top doc's matching sentences (max 2), in original order
+  const sents=top[0].d[1].split(/(?<=\.)\s/), hits=sents.filter(s=>score(q,['',s])>0).slice(0,2);
+  $('#ans').innerHTML=`✅ ${esc((hits.length?hits:sents.slice(0,1)).join(' '))} <span class="tag">source: ${top[0].d[0]}</span>`;
+}
+$('#q').oninput=run; $('#k').oninput=run; $('#rag').onchange=run;
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{$('#q').value=b.dataset.q; run();});
+run();
+</script></body></html>

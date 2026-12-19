@@ -1,0 +1,63 @@
+<!doctype html><html><head><meta charset="utf-8"><title>ReAct Agent Step-Through</title>
+<link rel="stylesheet" href="sim.css"><style>
+.line{padding:6px 10px;border-radius:8px;margin:5px 0;font-family:var(--mono);font-size:15px;white-space:pre-wrap;animation:in .4s}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.user{border-left:4px solid var(--fg)} .thought{border-left:4px solid var(--c1);background:rgba(56,189,248,.08)}
+.action{border-left:4px solid var(--c2);background:rgba(244,114,182,.08)} .obs{border-left:4px solid var(--c3);background:rgba(163,230,53,.08)}
+.final{border-left:4px solid var(--c4);background:rgba(251,191,36,.1);font-family:inherit;font-size:17px}
+.who{font-size:11px;letter-spacing:1.5px;font-weight:800;display:block;font-family:sans-serif}
+#loop div{padding:10px;border-radius:10px;margin:6px 0;border:2px solid var(--line);text-align:center;font-weight:700;transition:.3s}
+#loop div.on{transform:scale(1.06)}
+#log{height:440px;overflow:auto}
+</style></head><body>
+<h1>🔁 ReAct Agent <span class="muted small">— Thought → Action → Observation, repeat until done</span></h1>
+<div class="row" style="margin:6px 0"><select id="sc"></select><button class="primary" id="next">Next step ▶</button><button id="all">Run all</button><button id="reset">↺ Reset</button>
+<span class="small muted"><b style="color:var(--c1)">Blue/pink</b> = written by the LLM · <b style="color:var(--c3)">green</b> = written by YOUR code (running the tool)</span></div>
+<div style="display:grid;grid-template-columns:260px 1fr 190px;gap:14px">
+  <div class="card"><h2>Tools available</h2><pre id="tools" style="font-size:12px"></pre></div>
+  <div class="card" id="log"></div>
+  <div class="card" id="loop"><h2>The loop</h2><div id="L-thought" style="border-color:var(--c1)">💭 Thought<br><span class="small muted">LLM reasons</span></div><div id="L-action" style="border-color:var(--c2)">🛠 Action<br><span class="small muted">LLM picks a tool</span></div><div id="L-obs" style="border-color:var(--c3)">👀 Observation<br><span class="small muted">your code runs it</span></div><div id="L-final" style="border-color:var(--c4)">✅ Final answer</div></div>
+</div>
+<script src="sim.js"></script><script>
+const SC={
+ umbrella:{name:'☔ Umbrella + GST',tools:`get_weather(city, day)\n  → forecast for a city\n\ncalculator(expression)\n  → exact arithmetic`,steps:[
+  ['user','Should I carry an umbrella to campus in Hyderabad tomorrow? Also, what is 18% GST on a ₹1,499 umbrella?'],
+  ['thought','Two sub-questions. First I need tomorrow\'s weather — I can\'t know that from training data.'],
+  ['action','get_weather({"city": "Hyderabad", "day": "tomorrow"})'],
+  ['obs','{"rain_probability": 0.8, "condition": "thunderstorms", "temp_c": 27}'],
+  ['thought','80% chance of rain → yes, carry an umbrella. Now the GST. I should use the calculator instead of doing math in my head.'],
+  ['action','calculator({"expression": "1499 * 0.18"})'],
+  ['obs','269.82'],
+  ['thought','I have everything I need.'],
+  ['final','Yes, take the umbrella: there\'s an 80% chance of thunderstorms in Hyderabad tomorrow. GST at 18% on ₹1,499 is ₹269.82, so you\'d pay ₹1,768.82 in total.']]},
+ attend:{name:'🎓 Can I skip Friday?',tools:`get_attendance(student_id, course)\n  → classes attended / held\n\nget_timetable(student_id, day)\n  → list of classes`,steps:[
+  ['user','Can I skip all my classes this Friday without dropping below 75% in any course?'],
+  ['thought','I need to know which classes are on Friday first.'],
+  ['action','get_timetable({"student_id": "S123", "day": "Friday"})'],
+  ['obs','["DBMS", "Prompt Engineering"]'],
+  ['thought','Now check attendance for each of those two courses.'],
+  ['action','get_attendance({"student_id": "S123", "course": "DBMS"})'],
+  ['obs','{"attended": 30, "held": 39}'],
+  ['thought','DBMS: if I skip, 30/40 = 75.0% — exactly at the limit. Risky but allowed. Check the other course.'],
+  ['action','get_attendance({"student_id": "S123", "course": "Prompt Engineering"})'],
+  ['obs','{"attended": 22, "held": 30}'],
+  ['thought','Prompt Engineering: 22/31 = 71% → below 75%. Skipping is NOT safe.'],
+  ['final','Not a good idea. DBMS would sit at exactly 75.0%, but Prompt Engineering would drop to 71%, below the 75% rule. Attend at least Prompt Engineering on Friday.']]},
+};
+const LABEL={user:'USER',thought:'THOUGHT (LLM)',action:'ACTION (LLM → tool call)',obs:'OBSERVATION (your code)',final:'FINAL ANSWER (LLM)'};
+let key='umbrella', n=0;
+function render(){
+  const s=SC[key]; $('#tools').textContent=s.tools;
+  $('#log').innerHTML=s.steps.slice(0,n).map(([t,x])=>`<div class="line ${t}"><span class="who">${LABEL[t]}</span>${esc(x)}</div>`).join('');
+  $('#log').scrollTop=1e6;
+  const cur=n?s.steps[n-1][0]:'';
+  ['thought','action','obs','final'].forEach(k=>{ const d=$('#L-'+k); d.classList.toggle('on',k===cur); d.style.background=k===cur?'rgba(255,255,255,.1)':''; });
+  $('#next').disabled=n>=s.steps.length;
+}
+$('#next').onclick=()=>{ n++; render(); };
+$('#all').onclick=()=>{ const t=setInterval(()=>{ if (n>=SC[key].steps.length) return clearInterval(t); n++; render(); },900); };
+$('#reset').onclick=()=>{ n=0; render(); };
+$('#sc').innerHTML=Object.entries(SC).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+$('#sc').onchange=e=>{ key=e.target.value; n=0; render(); };
+n=1; render();
+</script></body></html>

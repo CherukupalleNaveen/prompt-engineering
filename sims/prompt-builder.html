@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Prompt Builder</title>
+<link rel="stylesheet" href="sim.css"><style>
+.el{display:grid;grid-template-columns:26px 1fr;gap:6px;margin:5px 0;align-items:start}
+.el textarea{font-size:13px;min-height:38px}
+.el b{font-size:14px}
+#asm span{display:block;border-left:5px solid;padding:3px 8px;margin:3px 0;white-space:pre-wrap;font-family:var(--mono);font-size:13px}
+#asm span.drop{opacity:.25;text-decoration:line-through}
+.meter{height:16px;border-radius:8px;background:var(--line);overflow:hidden} .meter div{height:100%;transition:width .3s}
+</style></head><body>
+<h1>🧩 Prompt Builder <span class="muted small">— anatomy of the ideal prompt + the context budget</span></h1>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px">
+  <div class="card" id="els" style="max-height:560px;overflow:auto"></div>
+  <div class="card">
+    <div class="row"><b>Context budget</b> <input type="range" id="bud" min="60" max="400" step="10" value="400"> <b id="bv"></b> tokens</div>
+    <div class="meter" style="margin:6px 0"><div id="m"></div></div>
+    <div class="small" id="used"></div>
+    <div id="asm" style="margin-top:8px;max-height:400px;overflow:auto"></div>
+    <div id="check" class="small" style="margin-top:8px"></div>
+  </div>
+</div>
+<script src="sim.js"></script><script>
+// priority: lower number = more important (dropped last when over budget)
+const E=[
+ {n:'Introduction / role',c:'#38bdf8',p:2,on:1,t:'You are a patient computer-science tutor for first-year engineering students.'},
+ {n:'Context: student profile',c:'#a78bfa',p:4,on:1,t:'Student: Priya, 1st year, knows basic Python loops, struggles with abstract ideas.'},
+ {n:'Context: syllabus snippet',c:'#a78bfa',p:5,on:1,t:'Syllabus Unit 3: Functions, recursion, base case, call stack, examples like factorial and Fibonacci.'},
+ {n:'Context: chat history',c:'#a78bfa',p:6,on:1,t:'Earlier, Priya asked about loops and said real-life analogies helped her.'},
+ {n:'Few-shot example',c:'#a3e635',p:3,on:1,t:'Example: Q: What is a loop? A: Like doing 10 push-ups: repeat one action, counting each time, until you hit 10.'},
+ {n:'Task (refocus)',c:'#f472b6',p:1,on:1,t:'Task: Explain recursion to Priya.'},
+ {n:'Output format',c:'#fbbf24',p:2,on:1,t:'Format: 1 real-life analogy, then a 5-line Python example, then 1 check-your-understanding question.'},
+ {n:'Constraints',c:'#fbbf24',p:3,on:1,t:'Keep it under 150 words. No jargon without explaining it.'},
+ {n:'Transition',c:'#f472b6',p:1,on:1,t:'Tutor:'},
+];
+const tok=s=>Math.ceil(s.length/4); // ~4 characters per token (English rule of thumb)
+$('#els').innerHTML='<h2>Prompt elements (toggle & edit)</h2>'+E.map((e,i)=>`<div class="el"><input type="checkbox" data-i="${i}" ${e.on?'checked':''}><div><b style="color:${e.c}">${e.n}</b> <span class="small muted">priority ${e.p}</span><textarea data-t="${i}" rows="2">${esc(e.t)}</textarea></div></div>`).join('');
+function render(){
+  const bud=+$('#bud').value; $('#bv').textContent=bud;
+  const on=E.map((e,i)=>({...e,i})).filter(e=>e.on);
+  // drop lowest-priority elements until it fits
+  const keep=new Set(on.map(e=>e.i)); let total=on.reduce((a,e)=>a+tok(e.t),0);
+  for (const e of [...on].sort((a,b)=>b.p-a.p)) { if (total<=bud) break; keep.delete(e.i); total-=tok(e.t); }
+  const full=on.reduce((a,e)=>a+tok(e.t),0);
+  $('#m').style.width=Math.min(100,total/bud*100)+'%'; $('#m').style.background=full>bud?'var(--c4)':'var(--c3)';
+  $('#used').textContent=`${total} / ${bud} tokens used`+(full>bud?` — ${full-total} tokens of low-priority context dropped`:'');
+  $('#asm').innerHTML=on.map(e=>`<span class="${keep.has(e.i)?'':'drop'}" style="border-color:${e.c}">${esc(e.t)}</span>`).join('');
+  const has=n=>on.some(e=>keep.has(e.i)&&e.n.startsWith(n));
+  const checks=[['Introduction','Says who the model is / what document this is'],['Context','Gives background it can\'t guess'],['Few-shot','Shows an example of good output'],['Task','States the question clearly near the END'],['Output format','Specifies the shape of the answer'],['Transition','Ends where the answer should begin']];
+  const ok=checks.filter(c=>has(c[0])).length;
+  $('#check').innerHTML=`<b>Prompt checklist: ${ok}/${checks.length}</b><br>`+checks.map(c=>`${has(c[0])?'✅':'⬜'} ${c[1]}`).join('<br>');
+}
+$('#els').oninput=e=>{ if (e.target.dataset.t) E[e.target.dataset.t].t=e.target.value; render(); };
+$('#els').onchange=e=>{ if (e.target.dataset.i) E[e.target.dataset.i].on=e.target.checked; render(); };
+$('#bud').oninput=render; render();
+</script></body></html>

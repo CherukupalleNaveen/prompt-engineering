@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Prompt Engineering — Course Hub</title>
+<link rel="stylesheet" href="sims/sim.css"><style>
+body{max-width:1200px;margin:0 auto;padding:30px}
+h1{font-size:40px} .unit{margin:22px 0} .unit h2{font-size:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+a.s{display:block;text-decoration:none;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+a.s:hover{border-color:var(--c1)} a.s b{color:var(--c4);font-size:13px;letter-spacing:1px} a.s span{display:block;font-size:16px}
+.sims a{display:inline-block;margin:4px;padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--fg);text-decoration:none}
+.sims a:hover{border-color:var(--c2)}
+</style></head><body>
+<h1>🧠 Prompt Engineering: <span style="color:var(--c1)">Zero → Hero</span></h1>
+<p class="muted">36 one-hour sessions · 5 units · open a session and press <b>F</b> for fullscreen, <b>P</b> for presenter notes, <b>M</b> to jump between sessions.
+Course plan: <code>COURSE_PLAN.md</code> · Assignments: <code>ASSIGNMENTS.md</code> · Video/infographic prompts: <code>MEDIA_PROMPTS_AND_TOOLS.md</code></p>
+<div class="card sims"><b>🎮 Simulations (open full-screen):</b><br>
+<a href="sims/tokenizer.html">🔪 Tokenizer</a><a href="sims/next-token.html">🎲 Next-token & temperature</a><a href="sims/embeddings.html">🗺️ Meaning map</a><a href="sims/attention.html">👀 Attention</a><a href="sims/rag.html">📚 RAG</a><a href="sims/prompt-builder.html">🧩 Prompt builder</a><a href="sims/react-agent.html">🔁 ReAct agent</a><a href="sims/eval-lab.html">📏 Eval lab</a><a href="sims/injection.html">🛡️ Security lab</a></div>
+<div id="units"></div>
+<script>
+const U=[
+ ['unit1','Unit I · Foundations of Prompt Engineering',[[1,'Why prompts matter'],[2,'Language models: how did we get here?'],[3,'GPT enters the scene · completing a document'],[4,'Humans vs LLMs · hallucinations'],[5,'How LLMs see the world: tokens & embeddings'],[6,'Inside the Transformer · attention'],[7,'RLHF'],[8,'Instruct → Chat → Apps']]],
+ ['unit2','Unit II · Core Prompt Engineering Techniques',[[9,'Sources of content · clarifying your question'],[10,'Few-shot prompting'],[11,'Dynamic content'],[12,'Retrieval-augmented generation'],[13,'Summarization'],[14,'Anatomy of the ideal prompt · document types'],[15,'Formatting & relationships · Unit II recap']]],
+ ['unit3','Unit III · Advanced PE & Model Control',[[16,'Ideal completion: the preamble'],[17,'Recognizable start & end · postscript'],[18,'Logprobs · how good is the completion'],[19,'LLMs for classification · critical points'],[20,'Choosing the model'],[21,'Mid-semester review']]],
+ ['unit4','Unit IV · LLM Applications & Conversational AI',[[22,'Tool usage'],[23,'Guidelines for tool definitions'],[24,'Chain of thought'],[25,'ReAct & beyond'],[26,'Context for task-based interactions'],[27,'Building a conversational agent'],[28,'Workflows vs agents · capstone kickoff']]],
+ ['unit5','Unit V · Optimization, Evaluation & Security',[[29,'Iterative refinement'],[30,'A/B testing'],[31,'Parameter tuning: temperature & top-p'],[32,'Quantitative evaluation'],[33,'Human evaluation'],[34,'Prompt injection'],[35,'Jailbreaking & responsible AI'],[36,'Capstone demo day']]],
+];
+document.getElementById('units').innerHTML=U.map(([f,t,ss])=>`<div class="unit"><h2>${t}</h2><div class="grid">${ss.map(([n,name])=>
+  `<a class="s" href="slides/${f}.html#s${n}"><b>SESSION ${n} · WEEK ${Math.ceil(n/2)}</b><span>${name}</span></a>`).join('')}</div></div>`).join('');
+</script></body></html>

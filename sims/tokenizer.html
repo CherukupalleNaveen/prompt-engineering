@@ -1,0 +1,67 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Tokenizer Playground</title>
+<link rel="stylesheet" href="sim.css"><style>
+.tok{display:inline-block;margin:3px 2px;padding:3px 6px;border-radius:6px;font-family:var(--mono);font-size:22px;white-space:pre}
+.tok small{display:block;font-size:11px;color:var(--muted);text-align:center}
+#out{min-height:120px;line-height:2.2}
+.stat{font-size:30px;font-weight:800;color:var(--c4)} .stat+div{font-size:13px;color:var(--muted)}
+</style></head><body>
+<h1>🔪 Tokenizer Playground <span class="muted small">— how a model "reads" your text</span></h1>
+<div class="row" style="margin:8px 0">
+  <button data-p="I love learning prompt engineering!">English</button>
+  <button data-p="strawberry">strawberry 🍓</button>
+  <button data-p="unbelievable tokenization">long words</button>
+  <button data-p="नमस्ते, आप कैसे हैं?">Hindi</button>
+  <button data-p="నమస్కారం, మీరు ఎలా ఉన్నారు?">Telugu</button>
+  <button data-p="12345678 + 98765 = ?">numbers</button>
+  <button data-p="def add(a, b):&#10;    return a + b">code</button>
+  <label class="small"><input type="checkbox" id="ids" checked> show token IDs</label>
+</div>
+<textarea id="txt" rows="2" style="font-size:20px">I love learning prompt engineering!</textarea>
+<div class="row" style="margin:10px 0;gap:30px">
+  <div><div class="stat" id="nt">0</div><div>tokens</div></div>
+  <div><div class="stat" id="nc">0</div><div>characters</div></div>
+  <div><div class="stat" id="nw">0</div><div>words</div></div>
+  <div><div class="stat" id="ratio">0</div><div>chars per token</div></div>
+</div>
+<div class="card" id="out"></div>
+<div class="card" style="margin-top:10px"><b class="c1">What the model actually receives:</b> <span id="nums" style="font-family:var(--mono);color:var(--c3)"></span></div>
+<p class="small muted" style="margin-top:8px">Teaching tokenizer: simplified sub-word splitting. Real tokenizers (BPE) learn their vocabulary from data, so exact splits differ. Compare with a real one: <b>tiktokenizer.vercel.app</b> or <b>platform.openai.com/tokenizer</b>.</p>
+<script src="sim.js"></script><script>
+const COMMON = new Set(("the of and to a in is it you that he was for on are as with his they i at be this have from or one had by word but not what all were we when your can said there use an each which she do how their if will up other about out many then them these so some her would make like him into time has look two more write go see number no way could people my than first water been call who oil its now find long down day did get come made may part love learning prompt engineering hello world model language student class college exam data food good bad great very return def add how are me school book work").split(' '));
+const SPECIAL = {strawberry:['str','aw','berry'], unbelievable:['un','bel','iev','able'], tokenization:['token','ization'], engineering:['engineer','ing'], learning:['learn','ing']};
+const PRE = ['un','re','dis','pre','over','inter'], SUF = ['ization','ation','tion','ness','ment','able','ing','ers','est','ed','ly','er','s'];
+function splitWord(w){
+  const low = w.toLowerCase();
+  if (SPECIAL[low]) { let i=0; return SPECIAL[low].map(p=>{const s=w.slice(i,i+p.length); i+=p.length; return s;}); }
+  if (COMMON.has(low) || w.length <= 3) return [w];
+  const out=[]; let rest=w, tail=[];
+  for (const p of PRE) if (low.startsWith(p) && rest.length > p.length+2){ out.push(rest.slice(0,p.length)); rest=rest.slice(p.length); break; }
+  for (const s of SUF) if (rest.toLowerCase().endsWith(s) && rest.length > s.length+2){ tail.unshift(rest.slice(-s.length)); rest=rest.slice(0,-s.length); break; }
+  while (rest.length > 5) { out.push(rest.slice(0,4)); rest = rest.slice(4); }  // ponytail: fixed 4-char chunks, real BPE merges by frequency
+  if (rest) out.push(rest);
+  return out.concat(tail);
+}
+function tokenize(text){
+  const toks=[];
+  // pieces: optional leading space + letters | digits | non-ASCII char | whitespace | punctuation
+  const re=/ ?[A-Za-z]+| ?\d{1,3}|[^\x00-\x7F]|\s+|[^\sA-Za-z\d]/g;
+  for (const m of text.match(re)||[]) {
+    if (/^ ?[A-Za-z]+$/.test(m)) { const sp=m[0]===' '; splitWord(m.trim()).forEach((p,k)=>toks.push((sp&&k===0?' ':'')+p)); }
+    else toks.push(m);
+  }
+  return toks;
+}
+const id = s => { let h=7; for (const c of s) h=(h*31+c.codePointAt(0))%100000; return h; };
+const COLORS=['rgba(56,189,248,.35)','rgba(244,114,182,.35)','rgba(163,230,53,.35)','rgba(251,191,36,.38)','rgba(167,139,250,.4)'];
+function render(){
+  const t=$('#txt').value, toks=tokenize(t), show=$('#ids').checked;
+  $('#out').innerHTML=toks.map((k,i)=>`<span class="tok" style="background:${COLORS[i%5]}">${esc(k).replace(/ /g,'·').replace(/\n/g,'↵')}${show?`<small>${id(k)}</small>`:''}</span>`).join('');
+  $('#nums').textContent='['+toks.map(id).join(', ')+']';
+  $('#nt').textContent=toks.length; $('#nc').textContent=[...t].length;
+  $('#nw').textContent=(t.trim().match(/\S+/g)||[]).length;
+  $('#ratio').textContent=toks.length?([...t].length/toks.length).toFixed(1):0;
+}
+$('#txt').oninput=render; $('#ids').onchange=render;
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{$('#txt').value=b.dataset.p; render();});
+render();
+</script></body></html>

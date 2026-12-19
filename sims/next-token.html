@@ -1,0 +1,87 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Next-Token Predictor</title>
+<link rel="stylesheet" href="sim.css"><style>
+#doc{font-size:24px;min-height:70px;line-height:1.5}
+#doc .gen{background:rgba(163,230,53,.25);border-radius:4px}
+.cand{display:grid;grid-template-columns:200px 1fr 90px 80px;gap:10px;align-items:center;margin:4px 0;font-family:var(--mono);font-size:17px}
+.cand .b{height:20px;border-radius:5px;background:linear-gradient(90deg,var(--c1),var(--c2));transition:width .3s}
+.cand.cut{opacity:.25} .cand.cut .b{background:var(--muted)}
+.cand.pick{outline:2px solid var(--c4);border-radius:6px}
+#runs div{font-size:16px;padding:2px 0;border-bottom:1px solid var(--line)}
+</style></head><body>
+<h1>🎲 Next-Token Predictor <span class="muted small">— an LLM is a "what comes next?" machine in a loop</span></h1>
+<div class="row" style="margin:6px 0 10px">
+  <select id="sc"></select>
+  <label>temperature <input type="range" id="temp" min="0" max="2" step="0.1" value="1"> <b id="tv"></b></label>
+  <label>top-p <input type="range" id="topp" min="0.1" max="1" step="0.05" value="1"> <b id="pv"></b></label>
+  <label class="small"><input type="checkbox" id="lp"> show logprobs</label>
+</div>
+<div class="card" id="doc"></div>
+<div class="row" style="margin:10px 0">
+  <button id="greedy">Pick most likely</button><button class="primary" id="sample">🎲 Sample next token</button>
+  <button id="auto">▶ Finish sentence</button><button id="ten">Run 10 times</button><button id="reset">↺ Reset</button>
+</div>
+<div class="grid2">
+  <div class="card"><h2 id="stepTitle">Candidates for the next token</h2><div id="cands"></div></div>
+  <div class="card"><h2>10 runs with these settings</h2><div id="runs" class="muted">Click "Run 10 times" — watch how temperature changes variety.</div></div>
+</div>
+<script src="sim.js"></script><script>
+// Each scenario: prefix + list of steps; each step = candidate tokens with raw scores (logits).
+// ponytail: next step's options don't depend on the pick (keeps data tiny); fine for teaching.
+const SC = {
+  story:{name:'📖 Story: "Once upon a time…"', prefix:'Once upon a time, there was a', steps:[
+    {' little':3,' brave':2.6,' lonely':2.2,' clever':2,' tiny':1.6,' grumpy':1,' purple':.2,' quantum':-1},
+    {' girl':3,' dragon':2.5,' king':2.3,' fox':2,' farmer':1.6,' robot':1,' teapot':-.2,' spreadsheet':-1.5},
+    {' who lived':3.2,' who loved':2,' who worked':1.9,' who feared':1.2,' who sang':.8,' who coded':-.3,' who ate exams':-1.2},
+    {' in a small village.':3,' in the forest.':2.6,' near the sea.':1.8,' in a castle.':1.7,' in Hyderabad.':.6,' on the moon.':0,' inside a laptop.':-1}]},
+  fact:{name:'🏛️ Fact: "The capital of India is…"', prefix:'The capital of India is', steps:[
+    {' New':4.5,' Delhi':2.6,' Mumbai':1,' a':.8,' located':.6,' Kolkata':.2,' Bangalore':-.5},
+    {' Delhi.':5,' Delhi,':3.2,' York.':-1,' Mumbai.':-1.5}]},
+  cls:{name:'🏷️ Classify: review sentiment', prefix:'Review: "Food was cold and delivery took 2 hours."\nSentiment:', steps:[
+    {' Negative':3.4,' negative':1.6,' Neutral':1,' Mixed':.7,' Positive':-.4,' The':-.6}]},
+  code:{name:'💻 Code: def add(a, b):', prefix:'def add(a, b):\n    return', steps:[
+    {' a':4,' sum':1.2,' (':1,' b':.6,' None':-.5},
+    {' +':4.2,' -':.4,' *':.2,',':-.5},
+    {' b':5,' a':-.5,' 1':-1}]},
+  hallu:{name:'👻 Hallucination: a paper that does not exist', prefix:'The 2019 paper "Quantum Cricket Analytics" by Dr. R. Kulkarni was published in', steps:[
+    {' the':2.2,' Nature':1.9,' IEEE':1.8,' Physical':1.4,' arXiv':1.3,' Journal':1.3,' I':-.5},
+    {' Journal of Sports Science.':1.6,' Proceedings of AI.':1.5,' Physics Letters.':1.4,' 2019.':1.2,' — I could not find this paper.':-1}]},
+};
+let key='story', gen=[], step=0, lastPick=null;
+const T=()=>+$('#temp').value, P=()=>+$('#topp').value;
+function dist(logits){
+  const ents=Object.entries(logits), t=T();
+  let probs;
+  if (t===0){ const m=Math.max(...ents.map(e=>e[1])); probs=ents.map(([k,v])=>[k,v===m?1:0]); }
+  else { const ex=ents.map(([k,v])=>[k,Math.exp(v/t)]); const z=ex.reduce((a,e)=>a+e[1],0); probs=ex.map(([k,v])=>[k,v/z]); }
+  probs.sort((a,b)=>b[1]-a[1]);
+  let acc=0; return probs.map(([k,p])=>{ const keep=acc<P()||acc===0; acc+=p; return {k,p,keep}; });
+}
+function sampleFrom(d){
+  const kept=d.filter(x=>x.keep), z=kept.reduce((a,x)=>a+x.p,0); let r=Math.random()*z;
+  for (const x of kept){ r-=x.p; if (r<=0) return x.k; } return kept[0].k;
+}
+function render(){
+  const s=SC[key];
+  $('#doc').innerHTML=esc(s.prefix).replace(/\n/g,'<br>')+gen.map(g=>`<span class="gen">${esc(g)}</span>`).join('')+(step<s.steps.length?'<span class="muted"> ▍</span>':' <span class="tag">END</span>');
+  $('#tv').textContent=T(); $('#pv').textContent=P();
+  if (step>=s.steps.length){ $('#cands').innerHTML='<p class="muted">Sentence complete. Reset to try again.</p>'; return; }
+  $('#stepTitle').textContent=`Candidates for token #${step+1}`;
+  const d=dist(s.steps[step]), lp=$('#lp').checked;
+  $('#cands').innerHTML=d.map(x=>`<div class="cand ${x.keep?'':'cut'} ${x.k===lastPick?'pick':''}"><span>${esc(JSON.stringify(x.k))}</span><div><div class="b" style="width:${(x.p*100).toFixed(1)}%"></div></div><span>${(x.p*100).toFixed(1)}%</span><span class="muted">${lp?(x.p>0?Math.log(x.p).toFixed(2):'-∞'):''}</span></div>`).join('');
+}
+function pick(fn){ const s=SC[key]; if (step>=s.steps.length) return; const d=dist(s.steps[step]); const k=fn(d); gen.push(k); lastPick=null; step++; render(); }
+function runOnce(){ const s=SC[key]; return s.steps.map(st=>sampleFrom(dist(st))).join(''); }
+$('#greedy').onclick=()=>pick(d=>d[0].k);
+$('#sample').onclick=()=>pick(sampleFrom);
+$('#auto').onclick=()=>{ while(step<SC[key].steps.length) pick(sampleFrom); };
+$('#reset').onclick=()=>{ gen=[]; step=0; render(); };
+$('#ten').onclick=()=>{ $('#runs').classList.remove('muted'); $('#runs').innerHTML=Array.from({length:10},(_, i)=>`<div>${i+1}. …${esc(runOnce())}</div>`).join(''); };
+['#temp','#topp','#lp'].forEach(s=>$(s).oninput=render);
+$('#sc').innerHTML=Object.entries(SC).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+$('#sc').onchange=e=>{ key=e.target.value; gen=[]; step=0; $('#runs').innerHTML=''; render(); };
+const q=new URLSearchParams(location.search);
+if (q.get('s')) { key=q.get('s'); $('#sc').value=key; }
+if (q.get('lp')) $('#lp').checked=true;
+if (q.get('t')) $('#temp').value=q.get('t');
+render();
+</script></body></html>
