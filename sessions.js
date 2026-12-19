@@ -1,0 +1,8 @@
+// Single source of truth for the 36 sessions: used by index.html and planner.html
+const UNITS=[
+ ['unit1','Unit I · Foundations of Prompt Engineering',[[1,'Why prompts matter'],[2,'Language models: how did we get here?'],[3,'GPT enters the scene · completing a document'],[4,'Humans vs LLMs · hallucinations'],[5,'How LLMs see the world: tokens & embeddings'],[6,'Inside the Transformer · attention'],[7,'RLHF'],[8,'Instruct → Chat → Apps']]],
+ ['unit2','Unit II · Core Prompt Engineering Techniques',[[9,'Sources of content · clarifying your question'],[10,'Few-shot prompting'],[11,'Dynamic content'],[12,'Retrieval-augmented generation'],[13,'Summarization'],[14,'Anatomy of the ideal prompt · document types'],[15,'Formatting & relationships · Unit II recap']]],
+ ['unit3','Unit III · Advanced PE & Model Control',[[16,'Ideal completion: the preamble'],[17,'Recognizable start & end · postscript'],[18,'Logprobs · how good is the completion'],[19,'LLMs for classification · critical points'],[20,'Choosing the model'],[21,'Mid-semester review']]],
+ ['unit4','Unit IV · LLM Applications & Conversational AI',[[22,'Tool usage'],[23,'Guidelines for tool definitions'],[24,'Chain of thought'],[25,'ReAct & beyond'],[26,'Context for task-based interactions'],[27,'Building a conversational agent'],[28,'Workflows vs agents · capstone kickoff']]],
+ ['unit5','Unit V · Optimization, Evaluation & Security',[[29,'Iterative refinement'],[30,'A/B testing'],[31,'Parameter tuning: temperature & top-p'],[32,'Quantitative evaluation'],[33,'Human evaluation'],[34,'Prompt injection'],[35,'Jailbreaking & responsible AI'],[36,'Capstone demo day']]],
+];

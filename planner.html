@@ -1,0 +1,180 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Semester Planner — Prompt Engineering</title>
+<link rel="stylesheet" href="sims/sim.css"><style>
+body{max-width:1200px;margin:0 auto;padding:24px}
+h1{font-size:34px} input[type=date],input[type=number]{font:inherit;font-size:15px;background:#0e1830;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+input[type=number]{width:52px} #secs input[type=text]{width:140px}
+table{border-collapse:collapse;width:100%;font-size:15px} td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--c1);font-size:12px;letter-spacing:1px;text-transform:uppercase}
+tr.newday td{border-top:2px solid var(--line)} tr.done td{opacity:.45} tr.next td{background:rgba(251,191,36,.12)}
+.tabs button.on{background:var(--c1);color:#001;font-weight:700}
+.flex{color:var(--c3)} .buf{color:var(--muted)} .past{color:var(--muted)}
+a{color:var(--c1)} .warn{color:var(--c4)} .unit{font-size:12px;color:var(--muted)}
+#next{font-size:20px;margin:12px 0;border-left:5px solid var(--c4)}
+@media print{ #cfg,.noprint{display:none} body{background:#fff;color:#000} td,th{color:#000;border-color:#999} tr.done td{opacity:1} }
+</style></head><body>
+<h1>📅 Semester Planner <span class="muted small"><a href="index.html">← course hub</a></span></h1>
+<p class="muted small noprint">Enter your timetable once. It maps the 36 sessions to real dates for each section. If you have spare slots it adds hands-on workshops; if you're short it merges sessions. Tick sessions as you teach them so you always know where each section is. Everything is saved in this browser.</p>
+
+<div class="card" id="cfg">
+  <div class="row">Semester start <input type="date" id="start"> last teaching day <input type="date" id="end">
+    <label class="small"><input type="checkbox" id="replan"> Re-plan what's left from today (after missed or cancelled classes)</label></div>
+  <div style="margin-top:8px"><span class="small">Holidays / no-class dates (any format with YYYY-MM-DD):</span><textarea id="hol" rows="2" placeholder="2027-01-26, 2027-03-14"></textarea></div>
+  <h2 style="margin-top:10px">Sections: number of 1-hour slots per weekday</h2>
+  <table id="secs"></table>
+  <button id="addSec" style="margin-top:6px">+ Add section</button>
+</div>
+
+<div class="row tabs noprint" id="tabs" style="margin-top:14px"></div>
+<div class="card" id="next"></div>
+<div id="notes" class="small warn"></div>
+<div class="card"><table id="out"></table></div>
+<div class="row noprint" style="margin-top:10px"><button id="csv">⬇ Download CSV (Google Sheets)</button><button onclick="print()">🖨 Print</button><button id="reset" class="small">Reset to defaults</button></div>
+
+<script src="sessions.js"></script>
+<script>
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Workshop slots used when a section has more slots than sessions. after = goes after that session; prio 1 = added first.
+const FLEX=[
+ {id:'f1',after:6,prio:3,title:'Unit I lab: explore Transformer Explainer + real tokenizers together',desc:'Project poloclub.github.io/transformer-explainer and tiktokenizer; students predict, you click.'},
+ {id:'f2',after:8,prio:2,title:'Unit I quiz + A1 gallery walk',desc:'Short quiz, then students show their "Explain an LLM" explainers.'},
+ {id:'f3',after:12,prio:1,title:'Build-along: RAG in NotebookLM (start P1)',desc:'Live: upload notes, ask grounded vs out-of-scope questions; students follow on phones.'},
+ {id:'f4',after:15,prio:2,title:'Prompt clinic: HW review + A2 work time',desc:'Project anonymised homework prompts; the class fixes them with the checklist.'},
+ {id:'f5',after:20,prio:1,title:'Build-along: structured output in Google AI Studio',desc:'JSON schema, temperature 0, a parsing check — the A3 extractor, live.'},
+ {id:'f6',after:23,prio:2,title:'Build-along: function calling in AI Studio',desc:'Define CampusBuddy tools, watch the model emit tool calls.'},
+ {id:'f7',after:27,prio:1,title:'Build-along: no-code campus chatbot (P2)',desc:'Custom Gem / AI Studio system prompt with test conversations.'},
+ {id:'f8',after:28,prio:1,title:'Capstone studio 1: proposal clinic',desc:'Teams pitch in 2 minutes; peers critique the workflow diagram.'},
+ {id:'f9',after:31,prio:1,title:'Capstone studio 2: build + test set',desc:'Work time with check-ins; every team leaves with 20 test cases.'},
+ {id:'f10',after:33,prio:2,title:'Capstone studio 3: run the evaluation',desc:'Teams score prompt A vs B on their test set.'},
+ {id:'f11',after:35,prio:1,title:'Capstone studio 4: red-team + demo rehearsal',desc:'Teams attack each other\'s apps, then rehearse the 6-minute demo.'},
+ {id:'f12',after:35,prio:3,title:'End-semester revision',desc:'Exam-style questions from all 5 units.'},
+];
+// If short of slots, merge these pairs (in this order). Same list as the course plan's buffer plan.
+const MERGES=[[11,13],[16,17],[26,27],[32,33],[2,3],[22,23]];
+const CORE=UNITS.flatMap(([file,unit,ss])=>ss.map(([n,title])=>({key:'s'+n,n,title,file,unit:unit.split(' · ')[0],sort:n})));
+
+const DEFAULTS={start:'2027-01-04',end:'2027-04-30',hol:'',replan:false,tab:0,
+  secs:[{name:'III-PE-G',pat:{2:2,4:1}},{name:'III-PE-J',pat:{2:1,4:2}}]};
+let S=JSON.parse(localStorage.planner||'null')||structuredClone(DEFAULTS);
+let DONE=JSON.parse(localStorage.plannerDone||'{}');  // {sectionName: {itemKey: true}}
+const save=()=>{ localStorage.planner=JSON.stringify(S); localStorage.plannerDone=JSON.stringify(DONE); };
+
+const pad=n=>String(n).padStart(2,'0'), iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const nice=s=>{ const d=parse(s); return `${DAYS[d.getDay()]} ${pad(d.getDate())} ${d.toLocaleString('en',{month:'short'})}`; };
+
+// Every teaching slot for one section: [{date, k (slot # that day), of (slots that day)}]
+function slotsFor(sec, start, end, holidays){
+  const out=[];
+  for (let d=parse(start); d<=parse(end); d.setDate(d.getDate()+1)){
+    const n=+(sec.pat[d.getDay()]||0), day=iso(d);
+    if (n && !holidays.has(day)) for (let k=1;k<=n;k++) out.push({date:day,k,of:n});
+  }
+  return out;
+}
+
+// Fit an ordered list of items into n slots: merge pairs if short, add workshops/buffers if long.
+function fit(items, n, flexPool=FLEX){
+  items=items.map(x=>({...x})); const notes=[];
+  for (const [a,b] of MERGES){
+    if (items.length<=n) break;
+    const ia=items.findIndex(x=>x.n===a), ib=items.findIndex(x=>x.n===b);
+    if (ia<0||ib<0) continue;
+    items[ia].title+=` + S${b}: ${items[ib].title}`; items[ia].also=b; items.splice(ib,1);
+    notes.push(`Short on slots → merged Session ${a} + ${b} into one class.`);
+  }
+  if (items.length>n) notes.push(`⚠ ${items.length-n} item(s) still don't fit. Add slots, move the end date or remove holidays.`);
+  let extra=n-items.length;
+  const flex=flexPool.map((f,i)=>({...f,i})).sort((a,b)=>a.prio-b.prio||a.i-b.i).slice(0,Math.max(0,extra));
+  flex.forEach(f=>items.push({key:f.id,title:f.title,desc:f.desc,flex:true,sort:f.after+0.01*(f.i+1)}));
+  extra-=flex.length;
+  for (let k=0;k<extra;k++) items.push({key:'b'+k,title:'Buffer: catch-up / revision / assignment work',buf:true,sort:35.5+k*0.001});
+  items.sort((a,b)=>a.sort-b.sort);
+  return {items,notes};
+}
+
+function planFor(sec){
+  const holidays=new Set(S.hol.match(/\d{4}-\d{2}-\d{2}/g)||[]), done=DONE[sec.name]||{}, today=iso(new Date());
+  let slots=slotsFor(sec,S.start,S.end,holidays);
+  const total=slots.length;
+  let items=CORE, flexPool=FLEX, past=[];
+  if (S.replan){  // keep history as-is, re-fit only what's not done into slots from today on
+    past=slots.filter(s=>s.date<today); slots=slots.filter(s=>s.date>=today);
+    items=CORE.filter(x=>!done[x.key]); flexPool=FLEX.filter(f=>!done[f.id]);
+  }
+  const {items:fitted,notes}=fit(items,slots.length,flexPool);
+  const rows=slots.map((s,i)=>({...s,item:fitted[i]}));
+  return {rows,notes,total,past,unscheduled:fitted.slice(slots.length),done};
+}
+
+function render(){
+  // settings form
+  $('#start').value=S.start; $('#end').value=S.end; $('#hol').value=S.hol; $('#replan').checked=S.replan;
+  $('#secs').innerHTML='<tr><th>Section</th>'+[1,2,3,4,5,6].map(d=>`<th>${DAYS[d]}</th>`).join('')+'<th>slots/wk</th><th></th></tr>'+
+    S.secs.map((s,i)=>`<tr><td><input type="text" data-i="${i}" data-f="name" value="${esc(s.name)}"></td>`+
+      [1,2,3,4,5,6].map(d=>`<td><input type="number" min="0" max="6" data-i="${i}" data-d="${d}" value="${s.pat[d]||0}"></td>`).join('')+
+      `<td>${Object.values(s.pat).reduce((a,b)=>a+(+b),0)}</td><td><button data-del="${i}">✕</button></td></tr>`).join('');
+  if (!S.secs.length){ $('#out').innerHTML=''; $('#next').textContent='Add a section to start.'; return; }
+  S.tab=Math.min(S.tab,S.secs.length-1);
+  $('#tabs').innerHTML=S.secs.map((s,i)=>`<button data-tab="${i}" class="${i===S.tab?'on':''}">${esc(s.name)}</button>`).join('');
+  const sec=S.secs[S.tab], P=planFor(sec), today=iso(new Date());
+  const nDone=Object.keys(P.done).filter(k=>k[0]==='s').length;
+  $('#notes').innerHTML=[`${P.total} teaching slots for ${esc(sec.name)} → ${P.total-36>=0?`${P.total-36} spare slot(s) used for workshops/buffers`:`${36-P.total} short of the 36 sessions`}.`,...P.notes].join('<br>')
+    +(P.unscheduled.length?'<br>Not scheduled: '+P.unscheduled.map(x=>esc(x.title)).join('; '):'');
+  // next class = first scheduled item not ticked
+  const nx=P.rows.find(r=>r.item&&!P.done[r.item.key]);
+  $('#next').innerHTML=`<b>${esc(sec.name)}</b> · ${nDone}/36 sessions taught<br>`+(nx
+    ? `Next class: <b>${nice(nx.date)}, slot ${nx.k}${nx.of>1?` of ${nx.of}`:''}</b> → ${link(nx.item)}`+(nx.date<today?` <span class="warn">(behind schedule: tick "Re-plan what's left from today")</span>`:'')
+    : 'All scheduled items are done 🎉');
+  $('#out').innerHTML='<tr><th>Date</th><th>Slot</th><th>Plan</th><th class="noprint">Done</th></tr>'+
+    (P.past.length?`<tr><td colspan="4" class="past">${P.past.length} earlier slot(s) before today. Already ticked: ${Object.keys(P.done).length} item(s).</td></tr>`:'')+
+    P.rows.map((r,i)=>{ const it=r.item, first=!i||P.rows[i-1].date!==r.date;
+      if (!it) return `<tr class="${first?'newday':''}"><td>${first?nice(r.date):''}</td><td>${r.k}</td><td class="muted">free slot</td><td></td></tr>`;
+      return `<tr class="${first?'newday':''} ${P.done[it.key]?'done':''} ${it===nx?.item?'next':''}"><td>${first?nice(r.date):''}</td><td>${r.k}${r.of>1?`/${r.of}`:''}</td>
+        <td>${link(it)}${it.desc?`<div class="small muted">${esc(it.desc)}</div>`:''}</td>
+        <td class="noprint">${it.buf?'':`<input type="checkbox" data-done="${it.key}${it.also?',s'+it.also:''}" ${P.done[it.key]?'checked':''}>`}</td></tr>`; }).join('');
+  save();
+}
+function link(it){
+  if (it.flex) return `<span class="flex">🛠 ${esc(it.title)}</span>`;
+  if (it.buf) return `<span class="buf">${esc(it.title)}</span>`;
+  return `<a href="slides/${it.file}.html#s${it.n}" target="_blank">Session ${it.n}: ${esc(it.title)}</a> <span class="unit">${it.unit}</span>`;
+}
+
+$('#cfg').addEventListener('input',e=>{
+  const t=e.target, i=t.dataset.i;
+  if (t.id) { if (t.id==='replan') S.replan=t.checked; else S[t.id]=t.value; }
+  else if (t.dataset.f==='name'){ const old=S.secs[i].name; S.secs[i].name=t.value; if (DONE[old]) { DONE[t.value]=DONE[old]; delete DONE[old]; } }
+  else if (t.dataset.d) S.secs[i].pat[t.dataset.d]=Math.max(0,+t.value||0);
+  // ponytail: full re-render on each edit — fine for a few hundred rows; keep focus by skipping the settings table redraw
+  const f=document.activeElement, sel=f&&f.dataset&&f.dataset.i!==undefined?`[data-i="${f.dataset.i}"][data-${f.dataset.d?'d':'f'}="${f.dataset.d||f.dataset.f}"]`:null;
+  render(); if (sel) { const el=$(sel); el&&el.focus(); }
+});
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if (t.dataset.tab) { S.tab=+t.dataset.tab; render(); }
+  else if (t.dataset.del) { if (confirm(`Remove section ${S.secs[t.dataset.del].name}?`)) { S.secs.splice(+t.dataset.del,1); render(); } }
+  else if (t.dataset.done) { const d=DONE[S.secs[S.tab].name]??={}; for (const k of t.dataset.done.split(',')) t.checked ? d[k]=true : delete d[k]; render(); }
+});
+$('#addSec').onclick=()=>{ S.secs.push({name:'Section '+(S.secs.length+1),pat:{}}); S.tab=S.secs.length-1; render(); };
+$('#reset').onclick=()=>{ if (confirm('Reset timetable settings? (Ticked progress is kept.)')) { S=structuredClone(DEFAULTS); render(); } };
+$('#csv').onclick=()=>{
+  const lines=[['Section','Date','Day','Slot','Plan']];
+  for (const sec of S.secs) for (const r of planFor(sec).rows) lines.push([sec.name,r.date,DAYS[parse(r.date).getDay()],r.k,r.item?(r.item.n?`Session ${r.item.n}: `:'')+r.item.title:'free slot']);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([lines.map(l=>l.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')],{type:'text/csv'}));
+  a.download='prompt-engineering-plan.csv'; a.click();
+};
+
+// Self-check: open planner.html?test and look at the console / page title.
+if (location.search.includes('test')) {
+  const ok=(c,m)=>{ if(!c) throw new Error('FAIL: '+m); };
+  let r=fit(CORE,36); ok(r.items.length===36&&!r.items.some(x=>x.flex),'exact fit adds nothing');
+  r=fit(CORE,48); ok(r.items.length===48&&r.items.filter(x=>x.flex).length===12,'12 spare → 12 workshops'); ok(r.items.at(-1).n===36,'demo day stays last');
+  ok(r.items.findIndex(x=>x.key==='f3')===r.items.findIndex(x=>x.n===12)+1,'workshop sits after its anchor');
+  r=fit(CORE,52); ok(r.items.filter(x=>x.buf).length===4,'beyond workshops → buffers');
+  r=fit(CORE,32); ok(r.items.length===32&&r.notes.length===4,'4 short → 4 merges');
+  r=fit(CORE,10); ok(r.notes.some(n=>n.startsWith('⚠')),'warns when it cannot fit');
+  const sl=slotsFor({pat:{2:2,4:1}},'2027-01-04','2027-01-10',new Set(['2027-01-07'])); ok(sl.length===2&&sl[1].k===2,'Tue double slot, Thu holiday skipped');
+  document.title='SELF-TEST PASSED'; console.log('planner self-test passed');
+}
+render();
+</script></body></html>
