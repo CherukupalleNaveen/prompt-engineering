@@ -1,0 +1,758 @@
+=== 26 | Tool Usage; LLMs Trained for Tool Usage | Ch. 8 | 214-225
+topics: Tool Usage; LLMs Trained for Tool Usage
+obj: Explain why an LLM needs tools ; Trace the tool-calling loop step by step ; Read a tool definition in JSON schema ; Explain that tool calls are still document completion
+## What a chat model cannot do alone @214-215
++ Hidden knowledge: Private documents, live prices, today's timetable.
++ Exact calculation: Arithmetic is unreliable token by token.
++ Action: It cannot send, book or change anything by itself.
+> **Tools** let a model reach information and act in the outside world.
+? "What is my attendance in DBMS?" What does the model need to answer this?
+## Conversational agency @214
++ Agency: The ability to complete tasks in a self-directed way.
++ Conversational agency: A person and a model work **together** through a conversation.
+F: Chat model -> + tools -> + reasoning -> + context -> Conversational agent
+* This unit adds one ingredient at a time.
+## LLMs trained for tool usage @215-216
+* In **June 2023** OpenAI released a model fine-tuned to request tools; others followed.
+* You describe the tools. The model decides **whether** to call one, **which** one and with **what** arguments.
+> The model only **asks**. Your application runs the tool.
+## The tool-calling loop @216-220
+F: You send messages and tool definitions -> Model replies with a tool call -> Your code runs the function -> Result is added to the messages -> Model replies again
+? Which of these five steps does the LLM perform?
+N: Steps 2 and 5 only. Everything else is the application.
+## Step A: write the functions @216
+```code
+import random
+
+def get_room_temp():
+    return str(random.randint(60, 80))
+
+def set_room_temp(temp):
+    return "DONE"
+```
+* The textbook example is a home assistant that controls a **thermostat**. The functions here are only imitations.
+## Step B: describe them in JSON schema @216-217
+```code
+{"type": "function",
+ "function": {
+   "name": "set_room_temp",
+   "description": "Set the ambient room temperature in Fahrenheit",
+   "parameters": {
+     "type": "object",
+     "properties": {"temp": {"type": "integer",
+        "description": "The desired room temperature in ºF"}},
+     "required": ["temp"]}}}
+```
+* Name, description and arguments: this is all the model knows about your function.
+> A tool definition is part of the **prompt**.
+## Step C: process the messages @217-218
+```code
+response = client.chat.completions.create(
+    model=MODEL, messages=messages, tools=tools)
+message = response.choices[0].message
+messages.append(message)
+for call in message.tool_calls or []:
+    function = available_functions[call.function.name]
+    args = json.loads(call.function.arguments)
+    messages.append({"role": "tool", "tool_call_id": call.id,
+                     "name": call.function.name,
+                     "content": function(**args)})
+```
+N: Condensed from Example 8-1. Real code must also handle unknown names and invalid arguments.
+## Trace: "Make it a couple of degrees warmer" @218-220
+T: Step | Who | Message
+T: 1 | User | Can you make it a couple of degrees warmer in here?
+T: 2 | Assistant | calls `get_room_temp()`
+T: 3 | Tool | 74
+T: 4 | Assistant | calls `set_room_temp(temp=76)`
+T: 5 | Tool | DONE
+T: 6 | Assistant | The temperature was 74ºF and is now 76ºF.
+? Nobody told the model to read the temperature first. Why did it?
+N: "A couple of degrees warmer" is relative; it needs the current value.
+## Under the hood: still a document @221-223
+```sys
+<|im_start|>user
+I'm a bit cold. Can you make it warmer?<|im_end|>
+<|im_start|>assistant to=functions.get_room_temp
+{}<|im_end|>
+<|im_start|>tool
+74<|im_end|>
+<|im_start|>assistant to=functions.set_room_temp
+{"temp": 76}<|im_end|>
+```
+* The definitions are inserted into the **system message**, written like code.
+* The model simply continues this transcript.
+## A tool call is a chain of small decisions @223-224
+F: Should I call a tool? -> Which one? -> Which argument? -> What value? -> Am I finished?
+* Within 10 to 20 tokens, the same model has solved several **classification** problems.
+? How does this connect with Session 23?
+## Activity: human tool calling @Classroom example
+TRY: Four volunteers: User, Assistant, Application, Tool. The Assistant may only write a tool call on the board or give a final answer. The Application carries messages. User: "Should I carry an umbrella to the 7 AM parade tomorrow?"
+? What should the Application do if the Assistant asks for `delete_all_files()`?
+N: It must check against its list of allowed functions. This leads into dangerous tools, next session.
+recap: Tools give access to information and actions ; The model requests a tool; your application runs it ; A definition has a name, a description and arguments ; Results are added to the messages and the model continues ; Tool calling is still document completion
+exit: Who runs the tool, the model or your application? Why does it matter?
+hw: Write the message trace for "What is 18% GST on ₹1,499?" with a calculator tool.
+
+=== 27 | Guidelines for Tool Definitions; Chain of Thought | Ch. 8 | 225-231
+topics: Guidelines for Tool Definitions; Chain of Thought
+obj: Choose and name tools well ; Handle arguments, outputs and errors ; Protect users from dangerous tools ; Explain and use chain-of-thought prompting
+## Two guiding ideas @225-226
+> 1. What is easier for a **person** to understand is easier for the model.
+> 2. Follow patterns from the **training data** (Little Red Riding Hood).
+? If a new employee read only your tool description, could they use the tool correctly?
+## Choosing tools @226
++ Few: More tools mean more confusion.
++ Separate: Tools should divide the work without overlapping.
++ Simple: Do not copy a complete web API with all its parameters.
+Q: `search_notices`, `find_notices` and `lookup_notice` in one application? || Overlapping: keep one
+## Naming and describing @226-227
+T: Weak | Better
+T: `retrieveemail` | `retrieveEmail` or `retrieve_email`
+T: `fn2(x)` | `getAttendance(courseCode)`
+T: "Searches." | "Search college notices by keyword. Returns up to five titles with dates."
+* Names should explain themselves. Keep one naming style.
+* For a well-known API, keep the names used in its public documentation.
+N: The book suggests camel case for OpenAI models because tools are shown to them as TypeScript, although its own example uses underscores. The important point is that words are separated.
+## Arguments @227-228
+* Use **few and simple** arguments.
+* Use a fixed list of values (`enum`) when possible.
+* If the application already knows a value, do not ask the model for it.
+! Models may **invent** a missing value. Provide a default, or tell the model to ask the user.
+Q: `getAttendance(studentId, course)` when the student is logged in || Remove studentId: the application knows it
+## Outputs and errors @228
+T: Aspect | Do | Avoid
+T: Output | Short and predictable | Extra data "just in case"
+T: Error | "Course DMBS not found. Did you mean DBMS?" | "Error 0x80040E14 at line 512"
+> A good error message lets the model **correct itself** and try again.
+## Dangerous tools @228-229
+! Never allow the model to run a tool with serious consequences without the user's **approval**.
+```prompt
+Always ask the user before sending an email.
+```
+* This instruction alone is **not enough**. The model will sometimes ignore it.
+F: Model requests the action -> Application stops and asks the user -> User approves -> Application runs it
+? Which should need approval: search, book a lab, read a timetable, pay a fee?
+## Why reasoning needs help @229
+* A model writes one token after another and has **no private inner speech**.
+* Asked for an immediate answer, it must commit without working anything out.
+> If the reasoning is not written down, it largely did not happen.
+N: Some newer models are trained to produce hidden reasoning tokens before the answer. The principle is the same: extra tokens give room to think.
+## Chain of thought @229-230
+```prompt
+Q: Yes or no: would a pear sink in water?
+A:
+```
+```prompt
+Q: Do hamsters provide food for any animals?
+A: Hamsters are prey. Prey are food for predators.
+So the answer is yes.
+Q: Yes or no: would a pear sink in water?
+A:
+```
+* The example shows **how to reason**, and the model copies the pattern: density, comparison, conclusion.
+> **Chain of thought** (January 2022 paper): show or request the steps before the answer.
+## Does it work? @230
+T: Method | Result reported in the textbook
+T: Earlier best on StrategyQA | 69.4%
+T: Chain of thought, PaLM 540B | 75.6%
+* The improvement is much greater in **mathematical** problems.
+* **Zero-shot version:** simply add "Let's think step-by-step."
+? What do we pay for this improvement?
+N: More tokens, therefore more cost and waiting.
+## Let's test ourselves @Classroom example
+TRY: Answer at once, then solve again in steps. Which answers change?
+Q: A bat and a ball cost ₹110. The bat costs ₹100 more. The ball? || ₹5
+Q: 5 machines make 5 parts in 5 minutes. 100 machines, 100 parts? || 5 minutes
+Q: A shop had 23 samosas, sold 20 and made 6. Now? || 9
+## Workshop: tools for CampusBuddy @Classroom example
+TRY: In teams of three, write definitions for `getTimetable`, `getAttendance`, `bookLabSlot` and `searchNotices`: name, description, arguments, output, one helpful error. Mark the tools that need approval.
+* Exchange with another team and check: few, separate, simple, clearly named, helpful errors.
+recap: Clear to a person means clear to the model ; Few tools, separate jobs, clear names, simple arguments ; Return short outputs and helpful errors ; The application must enforce approval for dangerous tools ; Chain of thought writes the steps before the answer
+exit: Why is "ask before sending" in the prompt not enough?
+hw: Finish the four CampusBuddy definitions with five test questions (HW10); test ten puzzles with and without chain of thought (HW11).
+
+=== 28 | ReAct and Beyond | Ch. 8 | 231-236
+topics: ReAct: Iterative Reasoning and Action; Beyond ReAct
+obj: Explain the think, act, observe cycle ; Write a ReAct trace ; Compare ReAct with acting alone ; Describe plan-and-solve, Reflexion and branch-solve-merge
+## Thinking alone is not enough @231
+* Chain of thought helps with reasoning, but the model may lack the **facts**.
+* Tools provide facts, but the model must decide **what to look for**.
+> **ReAct** (October 2022) = **Re**asoning + **Act**ing, repeated.
+F: Think -> Act -> Observe -> Think again -> Finish
+## The three tools in the paper @231-232
+T: Tool | Purpose
+T: `Search[entity]` | Finds a Wikipedia page
+T: `Lookup[text]` | Finds the next sentence containing the text
+T: `Finish[answer]` | Ends the task with the answer
+* Tested on questions that need **several** pieces of information, such as HotpotQA.
+## A ReAct trace @232
+```sys
+Question: Which magazine was started first,
+  Arthur's Magazine or First for Women?
+Thought 1: I need to search both and compare the dates.
+Action 1: Search[Arthur's Magazine]
+Observation 1: … American literary periodical (1844–1846) …
+Thought 2: It started in 1844. Now search the other.
+Action 2: Search[First for Women]
+Observation 2: … a woman's magazine … started in 1989 …
+Thought 3: 1844 is before 1989.
+Action 3: Finish[Arthur's Magazine]
+```
+? Which lines came from the model? Which came from the application?
+N: Shortened from the book. Thoughts and actions: model. Observations: application.
+## How the model learns the pattern @232-233
+* A **preamble** explains the task, the three steps and the available tools.
+* **Six examples** of complete traces follow.
+* Then comes the real question.
+? Which technique from Unit II is this?
+N: Few-shot prompting.
+## Live: watch an agent @Interactive demo
+SIM: react-agent.html
+N: Ask the class to predict each thought or action before you click. This is a scripted demonstration.
+## Does reasoning help? @233-234
+FIG: 8-1 | Compare ReAct with other methods, before and after fine-tuning
++ Question answering: Acting alone is already fairly good, because finding facts matters most.
++ Decision tasks (ALFWorld): ReAct succeeds in **71%** of tasks; acting alone does clearly worse.
++ Why: Acting alone loses track of goals and of the state of the environment.
+## What thoughts are used for @234
+* Breaking a goal into smaller steps
+* Adding common-sense knowledge
+* Extracting the useful part of an observation
+* Tracking progress
+* Changing the plan after an unexpected result
+? Find one example of each in the magazine trace, if possible.
+## What can go wrong @Classroom example
+T: Failure | Guard
+T: The same action is repeated for ever | Limit the number of steps
+T: The model writes its own "Observation" | Use a stop sequence before `Observation`
+T: The goal is forgotten | Repeat the question near the end
+T: Too many calls | Set a cost limit and keep a log
+N: The second links to stop sequences in Session 19.
+## Beyond ReAct 1: plan-and-solve @234-235
+F: Understand the problem -> Make a plan -> Carry out the plan step by step
+* ReAct starts acting immediately. Plan-and-solve **plans first**.
+* The original method uses no tools, but can be combined with ReAct.
+? For which tasks is planning first useful? For which is it wasted effort?
+## Beyond ReAct 2: Reflexion @235
+F: Attempt -> Test or review -> Write what went wrong -> Try again with this lesson
+* It looks **back** after an attempt, whereas plan-and-solve looks ahead.
+* A good example: writing code until all unit tests pass.
+! Useful only if a mistake can be **undone**. A wrong payment cannot simply be retried.
+## Beyond ReAct 3: branch-solve-merge @235
+F: Give the same problem to several solvers -> Each solves it independently -> A merging step combines the results
+* The solvers use a higher temperature, or look at the problem from **different viewpoints**.
+Q: "Judge this business idea" as investor, customer and engineer || Branch-solve-merge
+Q: "Find and fix the bug until the tests pass." || Reflexion
+Q: "Plan a two-day tech fest." || Plan-and-solve
+## Activity: write a trace @Classroom example
+Tools: `searchNotices(query)`, `getTimetable(day)`, `calculator(expression)`
+TRY: "Is there a holiday next week, and how many classes will I miss?" Write the complete trace with at most four actions. Invent realistic observations.
+? Exchange traces. Did your partner's model use a fact that never appeared in an observation?
+recap: ReAct repeats think, act, observe until finished ; The model writes thoughts and actions; the application writes observations ; Reasoning matters most when decisions depend on changing situations ; Plan-and-solve plans first; Reflexion learns from failure; branch-solve-merge combines independent solutions ; Limit steps and log every action
+exit: Who writes the observation in a ReAct trace, and why is that important?
+hw: Write a ReAct trace for "Can I skip Friday without falling below 75% attendance?"
+
+=== 29 | Context for Task-Based Interactions; Sources for Context | Ch. 8 | 236-239
+topics: Context for Task-Based Interactions; Sources for Context
+obj: List the sources of context for an agent ; Explain preamble, prior conversation, current exchange and agent response ; Define an artifact ; Build a message list for an agent
+## The last ingredient @236
+F: Tools (S26–27) -> Reasoning (S27–28) -> Context (S29–30) -> Agent (S31)
+* Units II and III taught context for **one** prompt.
+* An agent works over **many** turns, so context grows and changes.
+## Four parts of an agent's context @236-239
+F: Preamble -> Prior conversation -> Current exchange -> Agent response
+* After the response is given, it becomes part of the prior conversation.
+> An agent does not remember. Your application **sends the context again** each time.
+## Part 1: the preamble @236-237
+* The rules and expectations for the agent
+* Definitions of the tools
+* Facts such as today's date
+* Examples, if needed
+```prompt
+system: You are a helpful and knowledgeable travel
+assistant. The current date is 8/9/2023.
+```
+? Why must the application supply today's date?
+N: The model has no clock; "next Monday" cannot be worked out without it.
+## Part 2: prior conversation @236-238
+* Messages from the user and the assistant **before** the current request
+* Attached data that was used in those turns
+```prompt
+user: Are there any flights from Dulles to Seattle
+next Monday?
+assistant: Yes, two: 9:20 AM and 4:50 PM.
+```
+? The user now asks "tickets for the first one?" What does "first one" mean without this part?
+## Artifacts @237-238
+> **Artifact** = a piece of data relevant to the conversation, such as search results, a document or a table.
+```prompt
+<artifact>
+flights:
+- 9:20AM, flight JL5441, IAD to SEA
+- 4:50PM, flight …
+</artifact>
+```
+* The user sees a friendly sentence. The model also receives the **exact data**, so it can use the flight number later.
+## Part 3: the current exchange @237-238
+* The newest user message
+* Anything the user attached or has selected on the screen
+* The tool calls and results produced while answering
+T: Role | Content
+T: user | Are there any tickets available on the first one?
+T: assistant | calls `get_ticket_info("JL5441")`
+T: tool | price 350, stop at ORD, 7h40m
+## Part 4: the agent response @238-239
+```out
+There is a flight for $350 that makes a stop in Chicago.
+```
+* It summarizes the result for the user.
+* It is written **after** the tool calls are complete.
+? The tool returned "ORD". The answer says "Chicago". Where did this knowledge come from?
+N: From training: ORD is the airport code for Chicago O'Hare.
+## The complete picture @237-239
+T: Part | Contains | Changes
+T: Preamble | Rules, tools, date | Rarely
+T: Prior conversation | Earlier turns, artifacts | Grows every turn
+T: Current exchange | New request, attachments, tool results | Every turn
+T: Agent response | The final answer | Every turn
+N: Summarizes Table 8-1.
+## Activity: sort the context @Classroom example
+Q: "Never reveal another student's marks." || Preamble
+Q: "Yesterday you said the lab is on Friday." || Current exchange, referring to prior conversation
+Q: The definition of `getAttendance` || Preamble
+Q: The timetable returned a moment ago || Current exchange (tool result)
+Q: The notice the student has open on screen || Current exchange (artifact)
+## Activity: write the message list @Classroom example
+TRY: CampusBuddy. The student first asked "Which classes do I have on Thursday?" and received three classes. Now: "Move the second one to a free lab slot." Write all messages, marking the four parts and one artifact.
+? What must the artifact contain so that "the second one" can be moved?
+## Beyond the conversation @Classroom example
++ User profile: Name, branch, language, permissions.
++ Retrieved knowledge: Rules and documents, using RAG.
++ Memory: Facts saved from earlier sessions.
++ Application state: What is on the screen now.
+! More sources mean more risk: check **permission** before adding someone's data.
+recap: An agent's context has four parts: preamble, prior conversation, current exchange, response ; The application sends the context again every time ; Artifacts carry exact data beside friendly text ; Tool calls and results belong to the current exchange ; Today's response becomes tomorrow's prior conversation
+exit: Why should flight numbers be kept in an artifact when the user sees only the times?
+hw: Draw the four-part context for a library assistant after three turns.
+
+=== 30 | Selecting and Organizing Context | Ch. 8 | 239-241
+topics: Selecting and Organizing Context
+obj: Decide which tools and artifacts to include ; Present artifacts clearly ; Limit artifact and conversation length ; Judge the balance between too much and too little
+## Everything does not fit, or help @239
+> Too much context confuses the model, fills the window and increases waiting and cost. Too little leaves it without the facts.
++ Which tools?: Only those useful now.
++ Which artifacts?: Only the relevant ones.
++ How much of each?: Enough, but not everything.
++ How far back?: As long as the topic is the same.
+## Question 1: which tools? @239
+* If a tool cannot be useful at this point, **leave it out**.
+Q: The user is not logged in. Offer `getAttendance`? || No
+Q: The user is on the payment page. Offer `searchLibrary`? || Probably not
+* Fewer choices mean fewer mistakes, as in Session 27.
+## Question 2: which artifacts? @239
+T: Approach | Benefit | Problem
+T: Include all | Nothing is missing | Irrelevant content confuses the model
+T: Ask a model to select | Better focus | An extra request and more complexity
+? You have three artifacts. Do you need a selection step? What about three hundred?
+## Question 3: how to present them? @239-240
+```prompt
+<artifact title="Thursday timetable">
+9:00 DBMS
+10:00 Networks
+</artifact>
+```
+```prompt
+## Attached Data
+### Thursday timetable
+- 9:00 DBMS
+- 10:00 Networks
+```
+* XML tags or a Markdown section both work.
+* If all data comes from tools, the tool messages may be sufficient.
+## Question 4: how much of each? @240
+! A user mentions a book. Do not insert the entire book.
+F: Title and summary -> Relevant section -> Full text only if needed
+* The authors suggest an idea: a bulleted summary, with a tool such as `details('section 5')` to read more.
+> Let the model **ask for details** instead of receiving everything.
+N: The book says clearly that the authors had not yet tried this idea.
+## Question 5: how far back? @240-241
++ New topic: Older messages can be dropped.
++ New session: Drop messages after a long period of inactivity.
++ Ask a model: A small model can judge which messages are relevant.
+? "Now help me with my physics record." Which earlier messages still matter?
+## Three ways to shorten a conversation @Classroom example
+T: Method | Keeps | Loses
+T: Last N turns | Recent details | Early facts
+T: Running summary | Main points | Exact wording
+T: Saved facts | Selected facts, long term | Everything not selected
+* They can be combined: saved facts + summary + the last four turns.
+N: Connect with summarization in Session 14 and with the rumor problem.
+## Worked example: a token budget @Classroom example
+Window for input: 8,000 tokens.
+T: Item | Tokens
+T: Preamble and tools | 1,500
+T: Current exchange | 1,000
+T: Relevant artifact | 2,000
+T: 20 earlier turns, 300 each | 6,000
+Q: Total || 10,500: too long by 2,500
+Q: Tokens left for earlier turns || 8,000 − 4,500 = 3,500
+Q: Keep a 500-token summary. How many full turns fit? || (3,500 − 500) / 300 = 10 turns
+## Order of the parts @236-241
+F: Preamble -> Saved facts and summary -> Recent turns -> Artifacts -> Current request
+* Stable information first, the newest request **last**.
+? Which idea from Session 15 explains this order?
+N: The end of the prompt has the most influence; the early middle has the least.
+## Activity: choose the context @Classroom example
+The student asks: "Can I still apply for re-evaluation?"
+TRY: Keep, Shorten or Drop?
+Q: The re-evaluation rule || Keep
+Q: Date the results were published || Keep
+Q: The complete 60-page handbook || Drop: keep only the rule
+Q: Yesterday's chat about the hostel menu || Drop
+Q: The student's 12 previous questions about exams || Shorten to a summary
+## Evaluate, evaluate, evaluate @241
+> The textbook gives no fixed recipe. Try different selections and **measure** the results.
+* As models improve, choosing context may become easier.
+* For now, test: all artifacts or selected ones? Four turns or ten?
+TRY: Write one experiment for your own application: what you change, what stays the same, what you measure.
+recap: Include only tools and artifacts that are useful now ; Mark artifacts clearly with tags or headings ; Give summaries first and details on request ; Drop or summarize old turns when the topic changes ; Test your choices, because there is no fixed rule
+exit: Give two problems caused by including every artifact.
+hw: Make a context plan for a mess-feedback assistant: always, on request, never.
+
+=== 31 | Building a Conversational Agent; Managing Conversations | Ch. 8 | 241-246
+topics: Building a Conversational Agent; Managing Conversations
+obj: Describe the two loops of a conversational agent ; Read the run_conversation function ; Trace a conversation through a sequence diagram ; Plan an agent for a new domain
+## Two things are missing @241
+* Session 26 gave us `process_messages`: it calls the model and runs tools **once**.
++ 1. A way to talk: Read what the user types and print the answer.
++ 2. A loop: Continue until the user has finished.
+F: Tools -> Reasoning -> Context -> **Loop** -> Agent
+## The two loops @241-242
+F: Outer loop: wait for the user -> Inner loop: call the model -> Tool requested? Run it and repeat -> No tool? Show the answer -> Back to the user
+> **Inner loop:** the model and the tools. **Outer loop:** the user and the assistant.
+? What would happen without the inner loop?
+N: The user would have to press Enter after each tool call.
+## The run_conversation function @242
+```code
+def run_conversation(client):
+    messages = [{"role": "system",
+                 "content": "You are a helpful thermostat assistant"}]
+    while True:                                 # outer loop
+        user_input = input(">> ")
+        if user_input == "":
+            break
+        messages.append({"role": "user", "content": user_input})
+        while True:                             # inner loop
+            answer = process_messages(client, messages)
+            if not answer.tool_calls:
+                print(answer.content)
+                break
+```
+N: Rewritten and simplified from Example 8-2. It assumes that process_messages returns the assistant's message.
+## Read the code @242
+Q: Where is the conversation stored? || In the messages list
+Q: Who adds the assistant's reply to the list? || process_messages
+Q: What ends the inner loop? || An answer without a tool call
+Q: What ends the outer loop? || Empty input from the user
+Q: What is missing for real use? || A step limit, error handling, approval, trimming of history
+## Sequence diagram @242-243
+FIG: 8-2 | Four actors: user, application, model and tool
++ The application is in the centre: Every message passes through it.
++ The model never touches the tool: It only asks.
++ Arrows go down in time: Follow one request from top to bottom.
+## A conversation with the thermostat @243-245
+T: Speaker | Message
+T: User | It's hot in here. Cool this place down.
+T: Agent | reads 64ºF: "It is already quite cool."
+T: User | Make it LOTS cooler.
+T: Agent | sets 50ºF
+T: User | That's extreme. Put it back to where it started.
+T: Agent | sets 64ºF
+? What does the agent need to know for the last step? Where is it stored?
+N: Shortened from Table 8-2. The original 64 is in the prior conversation.
+## What the example shows @244-245
++ Flexible: Understands informal language.
++ Common sense: Chooses 50ºF for "lots", not 0ºF.
++ Memory: Returns to 64ºF because the history is in the messages.
+> These abilities come from the model. The **reliability** must come from your application.
+## Managing a growing conversation @Classroom example
+```code
+MAX_STEPS = 6
+for step in range(MAX_STEPS):       # instead of while True
+    answer = process_messages(client, trim(messages))
+    if not answer.tool_calls:
+        break
+else:
+    print("Sorry, I could not finish this. Please contact the office.")
+```
+* `trim` keeps the preamble, a summary and recent turns (Session 30).
+! When trimming, never separate a tool call from its result.
+N: Many APIs reject a message list in which a tool result has no matching call.
+## Difficult moments in a conversation @Classroom example
+T: Situation | Good behaviour
+T: "No, I meant ECE, not EEE." | Correct the value and continue
+T: "Start again." | Clear the history, keep the preamble
+T: "Book the lab." (no time given) | Ask one short question
+T: The tool fails twice | Say so and offer another way
+## Activity: trace the agent @Classroom example
+Tools: `getAttendance(course)`, `getTimetable(day)`
+TRY: User: "Which of tomorrow's classes can I safely miss?" Draw the sequence diagram with four actors. Number each message and mark each repetition of the inner loop.
+? How many model calls did you need? Which could run at the same time?
+## Now, you try! @245-246
+* The textbook suggests replacing the thermostat with tools from **your own** domain.
+* Imitation functions are enough: return a fixed string.
+* Ask a chatbot to help you write the functions, then **check** them.
+TRY: Choose a domain and write: the system message, two tools, and three things a user might say.
+recap: Inner loop: model and tools. Outer loop: user and assistant ; The messages list holds the whole conversation ; The application is between the user, the model and the tools ; Add a step limit, error handling and trimming ; The history lets an agent undo and refer back
+exit: Which loop handles tool calls, and what ends it?
+hw: Write the pseudocode of an agent for the college library with two tools.
+
+=== 32 | User Experience; Would a Conversational Agent Suffice? | Ch. 8–9 | 246-257
+topics: User Experience; Would a Conversational Agent Suffice?
+obj: List the elements of a good agent interface ; Explain why users must approve risky actions ; Explain the trade-off between generality and strength ; Decide between an agent and a workflow
+## A chat window is not enough @246
+* Chat has looked similar since the 1990s: people take turns typing in boxes.
+* An agent does **more** than chat: it searches, calculates and changes things.
+> The interface must show what the agent is **doing**, not only what it says.
+## Showing the agent's work @246-247
+FIG: 8-3 | Find the spinner, the tool indicator and the details
++ Spinner: "I am working on it."
++ Tool indicator: Shows which tool is in use.
++ Details: Clicking shows the request and the result.
+## Why details matter @246-247
+* The user can check **where** an answer came from.
+* If an argument was wrong, the user can see it and correct it.
+? The bot says "You have no class tomorrow." What would you like to see before you trust it?
+## Ask before acting @247-249
+FIG: 8-4 | The user approves or rejects the request
++ Risk: Tools can change real things.
++ Rule: The user must approve any request that could be dangerous.
++ Show: The action, the values and the consequences.
+## Share the agent's view @247-248
+* Many applications add data silently, such as the document on the screen.
+* Let the user **see** which data the agent is using.
+* Let the user **remove** what is not relevant.
+? Which privacy problem does this also reduce?
+## Interface checklist @Classroom example
+T: Element | Question to ask
+T: Progress | Does the user know that work is going on?
+T: Transparency | Can the user see tools and sources?
+T: Control | Can the user approve, stop, edit and undo?
+T: Honesty | Does it say what it cannot do?
+T: Handover | Can the user reach a person?
+TRY: Give 1 to 5 points for each to a chatbot you have used.
+## Generality versus strength @250-251
+FIG: 9-1 | More general usually means less strong at one task
++ Conversational agent: Can discuss anything; weaker at long, complex tasks.
++ Workflow: Restricted to one task; much more dependable.
++ Compare: A Swiss knife and a surgeon's scalpel.
+## The test case: plug-in marketing @252-255
+F: Find online shops -> Study each shop -> Invent a useful plug-in -> Write a personal email -> Send it
+* The textbook asks: could one conversational agent do **all** of this?
+? Which step is hardest to do well? Which can do the most damage?
+N: The example company generates ideas for Shopify plug-ins and sends them to shop owners. Unwanted mass email is an ethical and legal problem; discuss it.
+## Attempt after attempt @255-257
+T: Attempt | Result
+T: Chat model without tools | Cannot reach the web; asks for help
+T: Add search, browse and send tools | Simple search, weak ideas, a form letter
+T: Put detailed steps in the system message | Better, but still confused by many steps and data
+> Each attempt gains strength by giving up **generality**.
+## Would an agent suffice? @256-257
+T: Choose a conversational agent | Choose a workflow
+T: The user guides every turn | The steps are known in advance
+T: Requests vary widely | The same task is repeated many times
+T: A person is present to notice errors | It runs without a person watching
+T: "Help me plan my semester" | "Turn every lecture into notes and a quiz"
+## Activity: agent or workflow? @Classroom example
+Q: Helping a student choose electives || Agent
+Q: Sending weekly attendance reports to 2,000 parents || Workflow
+Q: Marking 500 one-word answers || Workflow
+Q: Explaining a difficult topic to a student || Agent
+Q: Answering a question, then booking a counsellor || Agent that starts a small workflow
+TRY: Write one more example of each kind from your college.
+recap: Show progress, tools, sources and data ; The user must approve risky actions ; General systems are weaker at particular tasks ; Use an agent when a person guides; use a workflow when steps are known
+exit: Give one task for an agent and one for a workflow, with a reason.
+hw: Redraw the screen of a real chatbot with three improvements from today.
+
+=== 33 | Basic LLM Workflows | Ch. 9 | 257-266
+topics: Basic LLM Workflows
+obj: List the five steps for building a workflow ; Define tasks with clear inputs and outputs ; Implement a task with a template or a tool ; Improve a weak task
+## Five steps to a workflow @257
+FIG: 9-4 | The workflow for building workflows
++ 1. Goal: What must be produced or changed?
++ 2. Tasks: Divide the work into steps.
++ 3. Implement: Build and test each task.
++ 4. Assemble: Connect the tasks.
++ 5. Optimize: Improve quality, speed and cost.
+## Why divide the work? @258
++ Easier to build: Every task is small.
++ Easier to repair: You can see **which** task failed.
++ Easier to improve: Change one task without disturbing the others.
+> Workflows are **modular**, like functions in a good program.
+## Specify the tasks @258
+* A task may use an LLM, ordinary code, or a **person**.
+T: Task in the plug-in example | Best done by
+T: Fetch the shop's web page | Code
+T: Summarize the shop | LLM
+T: Invent a plug-in idea | LLM
+T: Check for forbidden words | Code
+T: Send the email | Code, after approval
+## Inputs and outputs @259-260
+T: Input: plug-in idea | Example
+T: name | Sock-cess Stories
+T: concept | A wall of customers' stories and photos
+T: rationale | Encourages interest and a warm image
+T: Output: email | Example
+T: subject | Introducing Sock-cess Stories for your shop
+T: body | Your sock store is amazing; we can make it better together…
+> Fix the **fields and types** before you write a prompt.
+N: From Tables 9-1 and 9-2.
+## How should the task be done? @260
+* A field name is not enough. State the requirements.
+```prompt
+Write an email to the shop owner.
+```
+```prompt
+Write an email of 120 words or less. Mention one specific
+detail about the shop. Explain the plug-in in two
+sentences. End with one question. No exaggerated claims.
+```
+? Which requirements could ordinary code check?
+N: Length, presence of a question mark, forbidden words.
+## Implementation 1: a template @260-262
+```prompt
+# Research and Proposal Document
+This document presents research about {shop.name} and our
+plug-in concept "{plugin.name}".
+## Store Website Details
+{shop.details}
+## Plug-in Concept
+{plugin.description}
+## Proposal to Storefront Owner
+Dear {shop.owner_name},
+```
+* The model completes **exactly the body** of the email.
+? Name three ideas from Units I and II used in this template.
+N: Document completion, report format, transition; also static and dynamic content.
+## Implementation 2: a tool @262-263
+```code
+{"name": "saveRestaurantData",
+ "parameters": {"properties": {
+     "name": {"type": "string"},
+     "address": {"type": "string"},
+     "phoneNumber": {"type": "string"}}}}
+```
+* To extract data, define a tool that would "save" it. The **arguments** are your structured output.
+* The tool does not have to do anything: read its arguments.
+> With `tool_choice` you can require the model to call this tool.
+N: Shortened from Table 9-4.
+## When a task gives weak results @264-265
++ Let it think: Add chain of thought. Turn tools off for one turn so that it plans first.
++ Let it revise: Check the output, explain the problems, try again (Reflexion).
++ Give it a team: For open tasks, use an expert agent with a second agent that gives feedback.
+! Every improvement adds requests, time and cost.
+## A checking loop @264-265
+F: Generate -> Check: format, tests or LLM as judge -> Good: continue -> Not good: explain why and try again
+```code
+for attempt in range(3):
+    result = generate(task, feedback)
+    problems = check(result)
+    if not problems:
+        break
+    feedback = problems
+```
+? What should happen after three failed attempts?
+## Not every task needs an LLM @265-266
+T: Task | Good choice
+T: Add numbers, sort, check a date | Ordinary code
+T: Classify millions of short texts | A small trained model
+T: Understand free text | LLM
+T: Approve something important | A person
+> Choose the **simplest** method that does the job well.
+## Evaluate each task by itself @266
+* Test each task **before** connecting them.
+Q: Five tasks each succeed 90% of the time. Success of the whole chain? || 0.9⁵ ≈ 59%
+Q: Each improves to 98%? || 0.98⁵ ≈ 90%
+> Small errors multiply. Reliable tasks are the basis of a reliable workflow.
+N: Assumes that the tasks fail independently.
+## Activity: divide a real problem @Classroom example
+TRY: Goal: "Turn a lecture recording into revision notes and a ten-question quiz." List the tasks. For each: input, output, method (code, LLM or person) and one check.
+? Which task would you test first? Why?
+recap: Goal, tasks, implement, assemble, optimize ; Every task needs clear inputs and outputs ; Use templates or tools to obtain structured results ; Improve weak tasks with reasoning, checking and revision ; Success rates multiply: 0.9⁵ is only 59%
+exit: Why define input and output before writing the prompt?
+hw: Complete the task table for the lecture-to-quiz workflow.
+
+=== 34 | Assembling the Workflow | Ch. 9 | 266-278
+topics: Assembling the Workflow
+obj: Compare pipeline, DAG and cyclic graph ; Handle failures in a workflow ; Read the textbook's complete example ; Describe advanced, agent-driven workflows
+## From tasks to a workflow @266-267
+* Each task works alone. Now items must move from one to the next.
++ Connected tasks: Each task receives items, works on them and passes them on.
++ A central manager: An orchestrator starts tasks and tracks progress.
+? How is this like the stages of an admission process?
+## Shape 1: pipeline @267
+FIG: 9-5 | Every task has one input and one output
++ Structure: One straight line.
++ Benefit: Simple to build and understand.
++ Limit: Every item passes through every step.
+## Shape 2: directed acyclic graph @267-268
+FIG: 9-6 | Tasks can branch and join, but never go back
++ DAG: Directed (one way), acyclic (no loops).
++ Benefit: Independent tasks can run **in parallel**.
++ Rule: A task starts when all the tasks it depends on are finished.
+## Worked example: how long does it take? @Classroom example
+Summarize shop: 4 s. Collect reviews: 6 s. Both are needed to create an idea: 5 s. Then write the email: 3 s.
+Q: Pipeline, one after another || 4 + 6 + 5 + 3 = 18 s
+Q: DAG, with the first two in parallel || max(4, 6) + 5 + 3 = 14 s
+? Which task should you speed up first in the DAG?
+N: Collect reviews: it is on the longest path. Speeding up Summarize would not help.
+## Shape 3: cyclic graph @268-269
+FIG: 9-7 | Failed items can go back to an earlier task
++ Why loops: A checker can send poor work back with comments.
++ Risk: An item may circulate **for ever**.
++ Guard: Count attempts, and move repeated failures aside for a person.
+## Which shape? @266-269
+T: Aspect | Pipeline | DAG | Cyclic graph
+T: Branches | No | Yes | Yes
+T: Can go back | No | No | Yes
+T: Easy to reason about | Very | Yes | Harder
+T: Use when | Fixed steps | Independent parts | Output must be corrected
+> Start with the simplest shape that works.
+## The complete example @269-271
+FIG: 9-8 | Which steps use an LLM, and which use code?
++ Summarize the shop: Products, tone, values, themes, points worth praising.
++ Create the idea: First list options and choose one; then describe it.
++ Write the email: First plan a strategy; then write.
+## What we learn from its design @270-271
+* The summary asks **specific questions**, because the email will need the answers (Session 14).
+* Generating ideas and choosing one are **separate** steps.
+* The email starts with a plan: chain of thought (Session 27).
+* Fetching pages and sending email are only **imitated** in the example.
+? Why imitate the sending step during development?
+## Optimizing the workflow @272-273
++ Right tasks?: Are the ideas varied and possible to build?
++ Feedback: Return failed items with an explanation.
++ Test data: Save inputs and outputs of each task.
++ Automatic tuning: DSPy or TextGrad can use such examples to improve prompts.
+> This leads directly to Unit V: optimization and evaluation.
+## Advanced workflows @273-277
+T: Idea | Meaning
+T: Agent-driven workflow | An LLM decides which task runs next
+T: Stateful task agents | Each agent looks after one item, such as a document
+T: Roles and delegation | A team of agents: researcher, writer, reviewer
+! More freedom means **less stability**, and errors are harder to find.
+N: The book mentions AutoGen and CrewAI as frameworks for teams of agents.
+## Activity: assemble CampusBuddy's weekly report @Classroom example
+Tasks: get attendance, get timetable, find students below 75%, write a message, check the tone, approval by the teacher, send.
+TRY: Draw the workflow. Mark parallel tasks, one loop, and where a person is needed. Write C (code), L (LLM) or P (person) on each task.
+? What happens if the attendance system does not respond?
+## Unit IV review @214-278
+Q: Who runs a tool? || The application
+Q: The three steps of ReAct || Think, act, observe
+Q: Four parts of an agent's context || Preamble, prior conversation, current exchange, response
+Q: Agent or workflow for a repeated task with fixed steps? || Workflow
+Q: What makes a graph a DAG? || One-way connections and no loops
+recap: Pipeline: straight line; DAG: branches without loops; cyclic graph: allows correction ; Limit repeated attempts and set failures aside ; Separate generating, choosing and writing ; Save examples from each task ; Use agent-driven workflows only when simpler shapes fail
+exit: Draw a DAG with four tasks in which two run in parallel.
+hw: Assignment A4: design a workflow for a real problem and build one of its tasks.

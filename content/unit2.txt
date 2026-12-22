@@ -1,0 +1,617 @@
+=== 10 | Sources of Content; Clarifying Your Question | Ch. 5 | 114-120
+topics: Sources of Content; Static Content; Clarifying Your Question
+obj: Distinguish static from dynamic content ; Explain why context changes the answer ; Write clear explicit instructions ; Apply the textbook's three rules for instructions
+## Context changes everything @114-115
+FIG: 5-1 | The same request, without and with personal context
++ Without context: A generic answer that would suit anybody.
++ With context: An answer that suits this reader.
++ Your job: The model can use messy text, but **you must supply it**.
+## Two sources of content @115-117
+T: Aspect | Static content | Dynamic content
+T: Purpose | Explains the **general task** | Gives details of **this case**
+T: Changes? | Same for every user | Different for each request
+T: Example | "Recommend one book. Reply in two lines." | "The user loved a travel novel last week."
+> Static content **structures and clarifies** the problem. Dynamic content **provides context** for it.
+## Spot the static and dynamic parts @Classroom example
+```prompt
+You are the help desk for a college. Be brief.
+Answer only from the notice below.
+Today: 5 January 2027. Student: Ravi, ECE.
+Notice: Minimum attendance is 75%.
+Question: Can I write the exam with 70%?
+```
+Q: "You are the help desk for a college." || Static
+Q: "Student: Ravi, ECE." || Dynamic
+Q: "Answer only from the notice below." || Static
+Q: The question itself || Dynamic
+## Two ways to give static content @117
++ Explicit instructions: Say what you want. "Reply in three bullet points."
++ Implicit clarification: **Show** what you want with examples (few-shot prompting, next session).
+? When you taught a friend a card game, did you explain the rules or play a round?
+## Clarifying your question @117
+? "Recommend a book." How many different questions could this be?
+* For whom? For entertainment or study? New or classic? One or five?
+* People fill these gaps from shared experience. The model fills them by **guessing**.
+> For an application, clear questions also give **consistent** answers, which your code can process.
+## Vague to clear @Classroom example
+```prompt
+Summarize this report.
+```
+```prompt
+Summarize this 3-page lab report in 5 bullet points
+for my professor, who has 30 seconds. Start with the
+result, then the method. Leave out the theory.
+```
+? List every decision the second prompt makes for the model.
+## A checklist for clear questions @Classroom example
++ Goal: What should the answer achieve?
++ Audience: Who reads it, and what do they already know?
++ Format: List, table, JSON, email?
++ Length: How many words, lines or items?
++ Tone: Formal, friendly, technical?
++ Constraints: What must be included or avoided?
+N: This checklist is ours, not from the textbook. It supports the textbook's advice on explicit clarification.
+## Industry prompts are long lists @118-119
+* Table 5-1 shows instructions that a user extracted from **Bing Chat** in its early days.
+* They cover identity, response style, when to search, output format, limitations and safety.
++ What we learn: Real applications spell out many dos and don'ts.
++ Caution: Nobody outside confirmed that this was the exact production prompt.
+? The user obtained hidden instructions. What does that say about secrets in prompts?
+N: Link forward to Sessions 40–42: assume a system prompt can be revealed.
+## Three rules for instructions @119-120
+T: Rule | Weak | Better
+T: Say what to do, not what to avoid | Do not write long answers | Answer in at most 50 words
+T: Give a reason | Do not use jargon | Avoid jargon, because the reader is a first-year student
+T: Avoid absolutes | Never mention other subjects | Mention other subjects only when needed for the answer
+## Where instructions go @120
+* RLHF chat models usually follow instructions better than base models.
+* In a chat API, put standing instructions in the **system message**.
+! Even clear instructions are not followed every time. Important rules also need checks in your code.
+## Activity: prompt surgery @Classroom example
+TRY: Rewrite each prompt. Label the checklist items you added and use at least one of the three rules.
+* "Make a timetable for me."
+* "Write code for login."
+* "Don't give a boring introduction to my seminar."
+N: Third one: change the negative into a positive, such as "Open with a surprising fact in one sentence".
+recap: Static content explains the general task; dynamic content describes this case ; Static content can be explicit (instructions) or implicit (examples) ; Unclear questions force the model to guess ; Say what to do, give a reason, avoid absolutes ; Standing instructions belong in the system message
+exit: Rewrite "Explain DBMS" using at least four checklist items.
+hw: Prompt surgery worksheet, five prompts (HW6).
+
+=== 11 | Few-Shot Prompting | Ch. 5 | 120-130
+topics: Few-Shot Prompting
+obj: Write zero-shot and few-shot prompts ; Explain why examples work ; Identify three drawbacks of few-shot prompting ; Choose and order examples sensibly
+## Teaching by example @120-121
+FIG: 5-2 | Zero-shot on the left, few-shot on the right
++ Zero-shot: Instructions and the question only.
++ Few-shot: Adds solved examples before the main question.
++ Why it works: LLMs are very good at **continuing patterns**.
+## Zero-shot versus few-shot @Classroom example
+```prompt
+Classify the sentiment of this review:
+"Biryani was cold but the raita was great."
+```
+```prompt
+"Loved the paneer tikka!" -> Positive
+"Waited 2 hours, food stale." -> Negative
+"Okay taste, decent price." -> Neutral
+"Cold biryani, great raita." ->
+```
+? Which output will be easier for a program to use? Why?
+## What examples teach @121-123
+FIG: 5-3 | Book reviews with ratings
++ Format: A review, a colon, a number, a new line.
++ Scale: Whole numbers from 1 to 5; higher is better.
++ Attitude: A strict reviewer or a generous one.
+> Examples teach **implicit rules** that are hard to put into words.
+## Drawback 1: scales poorly with context @123-124
+* An example should look like the real question. If the real question carries a page of context, so must every example.
+Q: One case needs 800 tokens. Tokens for the question plus 5 full examples? || 800 × 6 = 4,800 tokens
+* Long similar examples can also confuse the model about which details belong to **this** case.
+> Use examples to show the **output format**, even if you cannot show full context.
+## Drawback 2: anchoring @124-125
+FIG: 5-4 | One changed example shifts the answer
++ Anchoring: The first information we receive sets our idea of what is **normal**.
++ In prompts: The answer drifts toward the examples you happened to choose.
+## Match the real distribution @125-127
+FIG: 5-5 | Each rating shown exactly once
++ Problem: One example of each rating suggests that all ratings are **equally common**.
++ If you have real data: Use a representative sample.
++ Edge cases: Include a few, because they show how to handle exceptions.
+## Drawback 3: spurious patterns @127
+FIG: 5-6 | Ascending examples versus descending examples
++ Accident: Three numbers happen to be in rising order.
++ Effect: The model continues the rise.
+Q: Chance that 3 different numbers are in rising order? || 1 / 3! = 1/6, about 17%
+## "Easy first, errors later" @128-129
+FIG: 5-7 | An orderly list of examples misleads the model
++ Natural habit: We write normal cases first and strange cases last.
++ What the model sees: After several normal cases, a run of errors, so the next one is an error too.
++ Remedy: **Shuffle** the examples.
+## Choosing and ordering examples @129-130
+F: Collect many examples -> Pick a small subset -> Shuffle -> Evaluate on test cases -> Keep the best set
+* Tools such as **DSPy** can search for good examples automatically against a metric.
+> Selecting examples is an experiment, not a matter of taste.
+## When to use few-shot prompting @130
+T: Use it when | Skip it when
+T: The format or style is hard to describe | The task is already clear to the model
+T: You have real, representative examples | Examples would need very long context
+T: There are edge cases to demonstrate | You cannot avoid a biased selection
+## Activity: find the flaw @Classroom example
+TRY: Name the drawback in each set of examples and repair it.
+Q: Five example reviews, all rated 5 || Biased distribution: vary to match reality
+Q: Ratings in the order 1, 2, 3, 4, 5 || Spurious pattern: shuffle
+Q: Every example is about pizza; the real input is about hospitals || Anchoring: use relevant examples
+Q: Four examples of two pages each || Scales poorly: show only the format
+## Live: which label comes next? @Interactive demo
+SIM: next-token.html?s=cls
+N: The scores are illustrative. Note that " Negative" and " negative" compete. Consistent labels in examples reduce this split.
+recap: Few-shot prompting adds solved examples before the question ; Examples teach format, scale and attitude ; Drawbacks: poor scaling, anchoring, spurious patterns ; Use representative examples, include edge cases, shuffle them ; Skip few-shot when the task is already clear
+exit: Your examples show ratings 1, 2, 3, 4, 5 in order. Name two problems.
+hw: Build a zero-shot and a five-shot email classifier and compare accuracy on 10 emails (HW7).
+
+=== 12 | Dynamic Content and Finding Dynamic Context | Ch. 5 | 130-136
+topics: Dynamic Content; Finding Dynamic Context
+obj: Explain latency, preparability and comparability ; Match context gathering to the urgency of the application ; Use a mind map to find context ; Order sources by proximity and stability
+## From the task to this case @130
+* Static content has explained **how** to recommend a book.
+* The model still does not know **who** is asking.
+> Dynamic content is gathered **while the application is running**, so time matters.
+? What would you want to know about a person before recommending a book?
+## Three questions about any source @130-132
++ Latency: How long does it take to fetch?
++ Preparability: Can it be fetched **in advance**?
++ Comparability: Can we judge whether it is **more useful** than another piece?
+## Latency depends on the trigger @131-132
+T: Trigger | Example | Urgency
+T: No user waiting | Email summaries prepared in the background | Low
+T: User asks and waits | Book recommendation | Medium
+T: Automatic, while the user types | Completion assistant | High: every millisecond counts
+N: Summarizes Table 5-2.
+## Activity: how urgent? @Classroom example
+TRY: Write Low, Medium or High and one source of context you could afford to fetch.
+Q: Autocomplete in a code editor || High: only the open files
+Q: A weekly attendance report emailed to parents || Low: any database, even slow ones
+Q: A chatbot answering "When is my next exam?" || Medium: one quick timetable lookup
+## Preparability @132
+T: Can prepare in advance | Must fetch at request time
+T: User profile, department, year | What the user just typed
+T: Past purchases, last semester's marks | Current time and location
+> Prepare slow, stable context **before** the request. Leave only fast, changing context for the request itself.
+## Comparability @132-133
+* Is one item more useful than another?
+* Does one item **depend** on another?
+* Does one item **replace** another?
+> Give each item a **score**. When space is short, keep the highest scores. Static items need scores too.
+? Score from 1 to 10 for a book recommendation: last book loved; favourite colour; city of birth.
+## Method 1: draw a mind map @133-134
+FIG: 5-8 | Start from the question and branch out
++ Start: Write the question in the middle.
++ Branch: Ask what would influence the answer, then branch again.
++ Then check: Which of these can we actually obtain?
+## Method 2: start from what you have @134-136
+FIG: 5-9 | Sources arranged by proximity and stability
++ Proximity: How close is the source to the application?
++ Stability: How often does it change?
+## Order by proximity @135
+F: Screen and system state -> Saved by the application -> Could be recorded by it -> Public APIs -> Ask the user, or get permission
+* The farther away the information is, the harder it is to obtain, so it must be more useful to be worth it.
+* Asking the user directly is powerful but costs their time and patience.
+## Order by stability @136
+T: Stability | Example | Plan
+T: Always the same | Profile information | Prepare in advance
+T: Changes slowly | Purchase history | Refresh now and then
+T: Short-lived | Time, current screen | Fetch at request time
+> The less stable a source is, the harder it is to prepare, so watch its latency.
+## Activity: mind map for a hostel mess app @Classroom example
+TRY: In pairs, draw a mind map for "What should I eat tonight?" Add at least eight nodes. Circle the ones you can obtain, then mark each P (prepare) or R (request time).
+? Which circled item must not be used without the student's permission?
+N: Health conditions and payment history are good discussion points for privacy.
+## Too much context @136-138
+! Everything in a prompt influences the answer, including text that is **not relevant**.
+* Gather widely first. Then filter by score before building the prompt.
+* Next session: finding the relevant pieces automatically with retrieval.
+recap: Dynamic content describes this user and this moment ; Judge sources by latency, preparability and comparability ; Prepare stable context early; fetch short-lived context at request time ; Find context with a mind map and by listing what you already have ; Order sources by proximity and stability
+exit: Give one prepared and one request-time source for a library chatbot.
+hw: Complete the mess-app mind map with a score for every node.
+
+=== 13 | Retrieval-Augmented Generation | Ch. 5 | 136-151
+topics: Retrieval-Augmented Generation
+obj: Explain why RAG is needed ; Compute Jaccard similarity ; Describe embeddings, chunking and vector storage ; Compare lexical and neural retrieval
+## The problem RAG solves @136
+* LLMs know only what was in their **training data**.
+* They do not know recent events or **private** information.
+* Asked about these, a good model refuses and a weak one hallucinates.
+> **RAG** = retrieve relevant text, add it to the prompt, then generate the answer.
+F: Question -> Retrieve relevant snippets -> Add them to the prompt -> LLM answers from them
+## The danger: Chekhov's gun @137-138
+FIG: 5-10 | Retrieved snippets steer the recommendation
++ The idea: In a play, a gun shown on stage must matter later.
++ In a prompt: The model assumes every snippet is there **for a reason**.
++ So: Irrelevant snippets do harm. Retrieve the **right** ones.
+## Retrieval is a search problem @138
+T: Part | Meaning
+T: Search string | Text that describes what we need
+T: Snippets | Short pieces of our documents
+T: Similarity score | How well each snippet matches the search string
+> The search string is a small prompt of its own; make it descriptive.
+## Lexical retrieval: Jaccard similarity @138-141
+FIG: 5-11 | Shared words divided by all words
++ Steps: Drop common words, reduce words to stems, compare the two sets.
++ Formula: `|A ∩ B| / |A ∪ B|`
++ Strengths: Simple, fast and needs no preparation.
+## Worked example: Jaccard @Classroom example
+A = {minimum, attendance, exam}   B = {attendance, exam, eligibility, rule}
+Q: A ∩ B || {attendance, exam}: 2 words
+Q: A ∪ B || {minimum, attendance, exam, eligibility, rule}: 5 words
+Q: Jaccard similarity || 2 / 5 = 0.40
+* Better lexical methods, **TF*IDF** and **BM25**, give rare words more weight.
+## Where lexical retrieval fails @141-142
+T: Error | Example
+T: False match | "I forgot my **backpack**" and "I am going **backpacking**"
+T: Missed match | "We forgot our backpacks" and "They didn't remember their rucksack"
+* It is also defeated by typos, synonyms and other languages.
+? A student searches "fee deadline". The notice says "last date for payment". Will it match?
+## Neural retrieval: embeddings @142
+* An **embedding model** turns text into a vector, a long list of numbers.
+* Similar meanings give vectors that are **close together**.
+F: Split documents into snippets -> Convert snippets to vectors -> Store in a vector database -> Convert the query -> Find the nearest vectors
+? Which of these steps can be done before any user arrives?
+N: The first three are offline indexing. The last two happen at request time.
+## Live: the meaning map @Interactive demo
+SIM: embeddings.html
+N: Hand-placed points in two dimensions, to show the idea. Real embeddings have around a thousand dimensions or more.
+## Cutting documents into snippets @143-144
++ Size limit: A snippet must fit the embedding model's window.
++ One idea: A snippet should ideally hold **one** idea.
++ Moving window: Fixed size with overlap, for example 256 words every 128 words.
++ Natural borders: Paragraphs, sections or functions.
+> Add context to a snippet when it cannot stand alone, such as the title of its section.
+## A complete RAG application @145-150
+FIG: 5-12 | Indexing on the left, answering on the right
++ Offline: Snippets become vectors in an index.
++ At request time: Embed the query, find the nearest snippets, build the prompt.
++ Textbook code: Uses OpenAI embeddings with a FAISS index.
+## Live: RAG help desk @Interactive demo
+SIM: rag.html
+N: Ask about attendance with RAG on and off. Try the out-of-scope question. This demo uses keyword scoring, so it is lexical RAG. The answers are simulated.
+## Neural versus lexical @150-151
+T: Aspect | Lexical | Neural
+T: Matches | Words | Meaning
+T: Synonyms, typos, languages | Weak | Strong
+T: Exact names and codes | Strong | Can miss
+T: Easy to debug and adjust | Yes | Harder
+> RAG does not require vectors. Many systems combine both, called **hybrid** search.
+recap: RAG retrieves relevant text and adds it to the prompt ; Irrelevant snippets mislead the model (Chekhov's gun) ; Lexical retrieval compares words; Jaccard = shared / all ; Neural retrieval compares embeddings, so meaning matters ; Split documents so that each snippet holds one idea
+exit: Compute Jaccard for {library, sunday, closing} and {library, sunday, open, hours}.
+hw: Mini-project P1: ask ten questions of your own notes in NotebookLM and record grounded and wrong answers.
+
+=== 14 | Summarization | Ch. 5 | 151-156
+topics: Summarization
+obj: Contrast retrieval with summarization ; Explain hierarchical summarization and its cost ; Explain the rumor problem ; Write a task-specific summary prompt
+## Zooming in and zooming out @151
+T: Retrieval | Summarization
+T: Zooms **in** on the best snippets | Zooms **out** to a short overview
+T: "What is the fee for re-evaluation?" | "What changed in the rules this year?"
+? Which would you use for "What did the class discuss this week?"
+## Simple summarization @151-152
+* If the text fits in the context window, ask the model to summarize it.
+> The first problem: the text may **not fit**. Prompt and summary together must stay within the window.
+Q: Window 4,097 tokens; prompt 8,491; reserved for completion 1,000. Total requested? || 9,491 tokens, so the request fails
+N: These figures are from the error message quoted in the textbook.
+## Hierarchical summarization @152-154
+FIG: 5-13 | Chapters, then parts, then the book
++ 1. Split: Divide the text into meaningful parts that fit.
++ 2. Summarize: Summarize every part.
++ 3. Combine: Join the summaries and summarize again.
+## What does it cost? @152-153
+* Every token of the original must be read once.
+* Higher levels read only the short summaries.
+Q: 100,000 tokens, summaries one tenth as long. Tokens read at level 2? || 10,000
+Q: Tokens read at level 3? || 1,000
+Q: Total over three levels? || 111,000, only 11% more than one full read
+> The cost is roughly proportional to the length of the original.
+## The rumor problem @152-153
+! A summary of a summary of a summary can go wrong like a **rumor**: small errors grow at each level.
+* Level 1 has one chance of a misunderstanding. Level 3 has three.
+* Watch for errors about **who** did something and for missing exceptions.
+? Have you heard an exam rumor that changed as it moved through the hostel?
+## Split along natural borders @154-155
++ Good: Chapters, sections, topics, authors.
++ Poor: Every 2,000 words, cutting an argument in half.
+! A part that is mostly Chapter 2 with a few lines from Chapter 3 gives a **misleading** summary.
+## General versus specific summaries @155
+> Summarization is **compression**, and compression always loses something. Decide what you can afford to lose.
+T: Request | What survives
+T: "Summarize this post about my holiday." | Where they went, whether they liked it
+T: "Note anything that helps choose a book for them." | Dislikes backpackers; loves the mountains
+## A specific summary prompt @155-156
+```prompt
+# Introduction
+I am reading {user}'s posts and noting anything that could
+help me choose a book for them. If nothing, I write N/A.
+# Post 1: "Today I had salmon salad!"
+## Notes
+N/A
+# Post 2: "I like the mountains. I like the rolling hills."
+## Notes
+Likes nature.
+# Post 3: "I am tired of hearing about backpackers!"
+## Notes
+```
+? What will the model write? What do the two examples teach?
+N: Shortened from Table 5-3. Example 1 teaches that N/A is acceptable.
+## The trade-off @156
+T: General summary | Specific summary
+T: Can be reused for many tasks | Best for one task
+T: May drop the detail you need | Keeps the relevant detail
+T: Compute once | Compute again for each new task
+? You will ask ten different questions about one long report. General or specific?
+## Activity: summary relay @Classroom example
+TRY: Each student summarizes one paragraph in one sentence. Each row combines its sentences into three. The class combines the rows into one. Compare with the original.
+* What disappeared?
+* Did anything become **wrong**?
+* At which level?
+## Activity: write a specific summary @Classroom example
+TRY: Write a prompt that turns a class WhatsApp chat into a list of deadlines, room changes and instructions from the professor. Say what to write when nothing is found.
+Q: Which instruction prevents invented deadlines? || "If no date is given, write 'No date'."
+recap: Retrieval zooms in; summarization zooms out ; Hierarchical: split, summarize, combine, repeat ; Errors can grow at each level (rumor problem) ; Split along natural borders ; A specific summary keeps what the task needs
+exit: Why can a general summary be useless for a specific question?
+hw: Summarize one textbook section in two ways, general and for exam revision, and compare.
+
+=== 15 | Anatomy of the Ideal Prompt; the Advice Conversation | Ch. 6 | 158-167
+topics: Anatomy of the Ideal Prompt; What Kind of Document?; The Advice Conversation
+obj: Label the parts of a well-built prompt ; Explain the lost middle and the Valley of Meh ; Use refocus and transition ; Choose a format for an advice conversation
+## Anatomy of the ideal prompt @158-159
+FIG: 6-1 | Introduction, context, refocus, transition
++ Introduction: What kind of document is this, and what is the task?
++ Context: The collected static and dynamic material.
++ Refocus: Repeat the exact question.
++ Transition: Lead into the answer.
+## The introduction @159-160
+* It tells the model what to **look for** while it reads.
+* The model reads once, from beginning to end, so early guidance helps it use the context.
+```prompt
+This is a discussion about recommending a
+book to a second-year engineering student.
+```
+? Compare with reading a comprehension question before the passage.
+## The Valley of Meh @160
++ In-context learning: The **closer** information is to the end, the more it affects the output.
++ Lost middle: Models recall the **beginning and end** well, and the middle less well.
+> The **Valley of Meh**: context placed in the early middle of a long prompt is used least.
+## What to do about the valley @160-161
+* You cannot remove it, but you can work around it.
+* Put high-quality context **near the end** or at the start.
+* Keep the prompt **short**: filter out weak context.
+? You have three strong snippets and ten weak ones. Where do they go?
+## Refocus: the sandwich technique @160-162
+F: State the question -> Long context -> State the question again
+```prompt
+I want to suggest a book to Fiona.
+[books she read, posts she wrote…]
+Based on this, which one book should I suggest next?
+```
+* The first slice sets the scene. The second adds **precise details**.
+## Transition @162-163
+FIG: 6-2 | Missing, simple and refined transitions
++ Missing: The model may keep adding to your question.
++ Simple: `Answer:` or `Book:`
++ Refined: The beginning of the answer, such as "The one book I recommend is".
++ In chat APIs: The turn change is itself a transition.
+## Activity: label the anatomy @Classroom example
+```prompt
+A: You are reviewing a student's resume for a data role.
+B: Resume: {resume}   Job description: {jd}
+C: Considering the job description, list the top 3 gaps.
+D: ## Top 3 gaps
+   1.
+```
+Q: A || Introduction
+Q: B || Context
+Q: C || Refocus
+Q: D || Transition
+## What kind of document? @163
+> Prompt and completion form **one document**. Choose a type that is common in training data (Little Red Riding Hood).
++ Advice conversation: Two people; one asks, one helps.
++ Analytic report: Introduction, analysis, conclusion.
++ Structured document: A format with strict rules, such as XML or YAML.
+N: Report and structured document follow in Session 16.
+## The advice conversation @163-164
+* The most common type, and the one ChatML was designed for.
++ Natural: Easy to write as questions and answers.
++ Multi-round: Split a hard problem over several turns.
++ Practical: Fits well with tools and real applications.
+## Four ways to write a conversation @164-167
+T: Format | Example | Weakness
+T: Freeform text | I asked what we should do. He said… | Hard to assemble in code
+T: Transcript | Me: What shall we do? | Poor for long or indented text
+T: Markerless | Each paragraph is a new speaker | Hard to track who speaks
+T: Structured | `<me>What shall we do?</me>` | More tokens, but clear
+## Let the assistant ask @167
+```prompt
+user: Suggest a book for Fiona.
+assistant: Of course. What did she read last?
+user: Harry Potter.
+assistant: What does she post about?
+user: Sea travel.
+```
+* Your application writes **both** sides of the earlier turns.
+> Context framed as an answer to the assistant's own question is naturally **relevant**.
+N: The book calls this a form of inception: you write part of the assistant's side.
+## Activity: build the sandwich @Classroom example
+TRY: Write a sandwich prompt for "Which elective should I choose?" Include an introduction, three context items, a refocus and a transition.
+? Swap with a partner. Can they find all four parts?
+recap: Ideal prompt: introduction, context, refocus, transition ; The early middle of a long prompt is used least (Valley of Meh) ; Sandwich: state the question before and after the context ; A transition stops the model from extending your question ; An advice conversation is the most common document type
+exit: Draw the anatomy of the ideal prompt and mark the Valley of Meh.
+hw: Rewrite one of your earlier prompts with all four parts labelled.
+
+=== 16 | The Analytic Report and the Structured Document | Ch. 6 | 167-175
+topics: The Analytic Report; The Structured Document
+obj: Write a prompt as an analytic report ; Explain why Markdown suits reports ; Use a table of contents and a scratchpad ; Choose between XML, YAML and JSON
+## Three document types @163
+T: Type | Best for
+T: Advice conversation | Dialogue, open questions, tools
+T: Analytic report | Analysis of facts leading to a conclusion
+T: Structured document | Output that a program will read
+> Today: the second and third types.
+## The analytic report @167-168
+* Millions of reports are written every year in education and business, so models have seen many.
+F: Introduction -> Background / data -> Analysis -> Conclusion
+? Which lab record or project report have you written with this structure?
+## Setting the scope @168
+* In a conversation, scope is agreed step by step. In a report, state it **once** in the introduction.
+```prompt
+## Scope
+This report covers mess feedback for November only.
+It does not discuss hostel rooms or fees.
+```
+> A stated scope works better than a series of "don't mention…" instructions.
+## Reports encourage analysis @168
+T: Conversation | Report
+T: Social: tends to agree and please | Objective: weighs evidence
+T: May role-play a person | Presents facts and reasoning
+* The model does not have to simulate social interaction, so it can concentrate on the content.
+## Why Markdown? @168-169
++ Common: The internet is full of Markdown files.
++ Simple: Few symbols, easy to read and write.
++ Clear levels: Headings show structure and are easy to rearrange.
++ Good display: Tables, code blocks and links render well.
+## A table of contents controls the output @169-171
+FIG: 6-3 | The contents list tells the model what comes next
++ Orientation: The model and the reader see the plan.
++ Scratchpad: An "Ideas" or "Analysis" section before the "Conclusion".
++ A clear end: A later heading tells your code where to stop.
+## The scratchpad @169
+```prompt
+# Contents
+1. Data
+2. Analysis
+3. Conclusion
+4. Further reading
+# Data
+…
+# Analysis
+```
+* The model works through the analysis **before** it reaches the conclusion.
+* Your program shows only the text under **Conclusion** and stops at **Further reading**.
+? Which session explained why writing steps first helps the model?
+N: Session 3 and 5: one token at a time, one pass, no going back.
+## Activity: write a report prompt @Classroom example
+TRY: Topic: "Should the library stay open until midnight during exams?" Write the title, scope, contents list and the first heading so that the model continues with the analysis.
+? Which heading will your program extract? Which heading will stop the output?
+## The structured document @171-173
+* It follows a **formal specification**, so programs can read the output reliably.
+```prompt
+<examples><example>
+ <user_query>Write a factorial script</user_query>
+ <assistant_response>
+  <thinking>This is reusable code.</thinking>
+  <artifact type="code">def factorial(n): …</artifact>
+ </assistant_response>
+</example></examples>
+```
+* The program can hide `thinking` and show `artifact` in its own panel.
+N: Simplified from the book's example of Anthropic's Artifacts prompt, Table 6-3. Tag names shortened.
+## XML, YAML or JSON? @173-175
+T: Format | Choose it when | Watch out for
+T: XML | Elements are short and formatting inside does not matter much | Special characters must be escaped
+T: YAML | Indentation matters, such as code or long text | Indentation errors
+T: JSON | Your tools and model support it well | Many escaped quotes and new lines
+## YAML keeps text readable @174-175
+FIG: 6-4 | Different ways to include indented text
++ Benefit: Multi-line text such as code needs no escaping.
++ Rule: The indentation shows where the field **ends**.
+## Activity: pick the document @Classroom example
+TRY: Choose the type and format for each task and justify it in one line.
+Q: Turn 200 feedback forms into insights for the HOD || Analytic report in Markdown
+Q: Extract event, date and venue for a calendar || Structured document, JSON
+Q: Help a nervous student prepare for a viva || Advice conversation
+Q: Generate Python functions with explanations || Structured document, YAML or XML tags
+recap: Reports suit analysis: introduction, data, analysis, conclusion ; State the scope once ; Markdown is common, simple and easy to parse ; A contents list gives a scratchpad and a stopping point ; Structured documents make output easy for programs: XML, YAML, JSON
+exit: How can a table of contents help your program find the final answer?
+hw: Write the same prompt as a report and as a structured document; compare the outputs.
+
+=== 17 | Formatting Snippets, Examples and Prompt Elements | Ch. 6 | 175-187
+topics: Formatting Snippets; Formatting Few-Shot Examples; Relationships Among Prompt Elements
+obj: Format the same fact for three document types ; Apply four goals for a good snippet ; Describe position, importance and dependency ; Assemble a prompt within a token budget
+## One fact, three documents @175-176
+T: Document | How the weather is inserted
+T: Advice conversation | User: What's the weather like? Assistant: Sunny, 75 degrees.
+T: Analytic report | A "Weather Forecast" heading, then: Sunny with a temperature of 75 degrees
+T: Structured | `<weather><description>sunny</description><temperature>75</temperature></weather>`
+> A snippet should look as if it **belongs** in the document.
+## Asides @176-177
+```prompt
+// <consider this snippet from ../skill.go>
+// type Skill interface {
+//   Execute(data []byte) (refs, error)
+// }
+// </end snippet>
+```
+* Early GitHub Copilot added code from other open files as **comments**.
+* An aside gives background without demanding that the model use it.
+## Four goals for a snippet @177
++ Modularity: Can be added or removed without damaging the document.
++ Naturalness: Reads like part of the document.
++ Brevity: Uses as few tokens as possible.
++ Inertness: Does not change how neighbouring text is tokenized.
+## Tokens do not simply add up @177-178
+T: Strings joined | Tokens before | Tokens after
+T: "be" + "am" → "beam" | 1 + 1 | 1
+T: "cat" + "tail" → "cattail" | 1 + 1 | 3
+* Separate elements with **whitespace** so that they do not merge.
+> GPT tokenizers often attach a space to the **start** of a word, so begin snippets with a space rather than ending with one.
+## Formatting few-shot examples @178-179
+```prompt
+When I see a question like "Who was the first
+President of the US?", I answer "George Washington".
+```
+```prompt
+Q: Who was the first President of the US?
+A: George Washington
+Q: Who wrote the Indian national anthem?
+A:
+```
+* Left: described as an example. Right: written as an **already solved task**.
+* The second is usually more natural and lets the model continue smoothly.
+## Elastic snippets @179-181
+FIG: 6-5 | One source, several possible sizes
++ Problem: How much of a chapter should be included?
++ Option 1: One element with several versions, short to long.
++ Option 2: Several elements that exclude each other.
+## Three relationships @181-183
++ Position: Where must it appear? Keep the natural order of a document or conversation.
++ Importance: How much would the answer suffer without it?
++ Dependency: Does it **require** or **exclude** another element?
+! Position and importance are different. The introduction comes first, but a recent message may matter more than an old one.
+## Activity: which relationship? @Classroom example
+Q: "The conclusion comes after the data." || Position
+Q: "Include the summary or the full chapter, not both." || Dependency: incompatibility
+Q: "The output format must never be dropped." || Importance
+Q: "'He was late' makes sense only after 'Ravi is my student'." || Dependency: requirement
+TRY: Give one more example of each from your own application idea.
+## Prompt elements and their properties @183
+FIG: 6-6 | Each element has text, position, priority and token length
++ Now it is a puzzle: Choose the best set of elements that fits the budget.
++ Similar to: The **0-1 knapsack** problem, with extra rules.
+## Assembling: three approaches @184-187
+FIG: 6-8 | Additive greedy approach
++ Minimal: Keep the latest elements that fit.
++ Additive greedy: Start empty; add the most valuable element that fits.
++ Subtractive greedy: Start full; remove the least valuable until it fits.
+## Worked example: a budget of 100 tokens @Classroom example
+T: Element | Tokens | Value
+T: Task and format | 30 | 10
+T: Current question | 20 | 10
+T: Policy snippet | 40 | 8
+T: Old chat history | 50 | 3
+Q: Additive greedy selection || Task (30) + question (20) + policy (40) = 90 tokens
+Q: What is left out, and why? || Chat history: 50 tokens do not fit in the remaining 10
+Q: Final order || Task, policy, question
+N: After selecting by value, sort again by position. The question goes last, near the end of the prompt.
+## Live: prompt builder @Interactive demo
+SIM: prompt-builder.html
+N: Reduce the budget slider and watch low-priority elements drop out. It uses the subtractive approach.
+recap: Format snippets to suit the document ; Aim for modularity, naturalness, brevity and inertness ; Token counts are not additive ; Elements are related by position, importance and dependency ; Assemble greedily within a token budget, then sort by position
+exit: Name the three relationships among prompt elements with one example each.
+hw: Assignment A2: a college FAQ prompt with retrieved snippets, tested on 15 questions.

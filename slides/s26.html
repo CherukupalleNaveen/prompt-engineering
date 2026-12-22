@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DS409 Unit IV Session 26: Tool Usage; LLMs Trained for Tool Usage</title>
+<link rel="stylesheet" href="deck.css"><link rel="stylesheet" href="session.css"></head><body class="light" data-next="s27.html"><div class="deck">
+<section class="slide title-slide section" id="s26"><div class="kicker">DS409 Prompt Engineering · Unit IV · Session 26</div>
+<h1>Tool Usage; LLMs Trained for Tool Usage</h1><p class="muted">III B.Tech · 40 minutes of instruction · Ch. 8, PDF pp. 214–225</p>
+<p class="small muted">Main reference: John Berryman &amp; Albert Ziegler, <i>Prompt Engineering for LLMs</i></p>
+<aside class="notes">Open the session, link it to the previous lecture and state the goal. Syllabus topics: Tool Usage; LLMs Trained for Tool Usage.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Session plan</span></div><h2>Learning objectives and plan</h2><div class="para"><b>Syllabus topics:</b> Tool Usage; LLMs Trained for Tool Usage</div><ul><li>Explain why an LLM needs tools</li><li>Trace the tool-calling loop step by step</li><li>Read a tool definition in JSON schema</li><li>Explain that tool calls are still document completion</li></ul><div class="agenda4"><div><b>0–5 min</b>Attendance, recap</div><div><b>5–30 min</b>Concepts, textbook figures</div><div><b>30–45 min</b>Demo, activity</div><div><b>45–50 min</b>Recap, exit question</div></div><aside class="notes">Keep this to two minutes. Ask one student to recall the main idea of the previous session.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Textbook PDF pp. 214–215</span></div><h2>What a chat model cannot do alone</h2><div class="cols3"><div class="card k1"><h3>Hidden knowledge</h3>Private documents, live prices, today's timetable.</div><div class="card k2"><h3>Exact calculation</h3>Arithmetic is unreliable token by token.</div><div class="card k3"><h3>Action</h3>It cannot send, book or change anything by itself.</div></div>
+<div class="note"><b>Tools</b> let a model reach information and act in the outside world.</div>
+<div class="ask">"What is my attendance in DBMS?" What does the model need to answer this?</div><aside class="notes"><br><b>Source:</b> Textbook PDF pp. 214–215.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Textbook PDF p. 214</span></div><h2>Conversational agency</h2><div class="cols"><div class="card k1"><h3>Agency</h3>The ability to complete tasks in a self-directed way.</div><div class="card k2"><h3>Conversational agency</h3>A person and a model work <b>together</b> through a conversation.</div></div>
+<div class="flow"><div class="b1">Chat model</div><div class="b2">+ tools</div><div class="b3">+ reasoning</div><div class="b4">+ context</div><div class="b5">Conversational agent</div></div>
+<ul><li>This unit adds one ingredient at a time.</li></ul><aside class="notes"><br><b>Source:</b> Textbook PDF p. 214.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Textbook PDF pp. 215–216</span></div><h2>LLMs trained for tool usage</h2><ul><li>In <b>June 2023</b> OpenAI released a model fine-tuned to request tools; others followed.</li><li>You describe the tools. The model decides <b>whether</b> to call one, <b>which</b> one and with <b>what</b> arguments.</li></ul>
+<div class="note">The model only <b>asks</b>. Your application runs the tool.</div><aside class="notes"><br><b>Source:</b> Textbook PDF pp. 215–216.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Textbook PDF pp. 216–220</span></div><h2>The tool-calling loop</h2><div class="flow"><div class="b1">You send messages and tool definitions</div><div class="b2">Model replies with a tool call</div><div class="b3">Your code runs the function</div><div class="b4">Result is added to the messages</div><div class="b5">Model replies again</div></div>
+<div class="ask">Which of these five steps does the LLM perform?</div><aside class="notes">Steps 2 and 5 only. Everything else is the application.<br><b>Source:</b> Textbook PDF pp. 216–220.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Textbook PDF p. 216</span></div><h2>Step A: write the functions</h2><pre class="code">import random
+
+def get_room_temp():
+    return str(random.randint(60, 80))
+
+def set_room_temp(temp):
+    return "DONE"</pre>
+<ul><li>The textbook example is a home assistant that controls a <b>thermostat</b>. The functions here are only imitations.</li></ul><aside class="notes"><br><b>Source:</b> Textbook PDF p. 216.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Textbook PDF pp. 216–217</span></div><h2>Step B: describe them in JSON schema</h2><pre class="code">{"type": "function",
+ "function": {
+   "name": "set_room_temp",
+   "description": "Set the ambient room temperature in Fahrenheit",
+   "parameters": {
+     "type": "object",
+     "properties": {"temp": {"type": "integer",
+        "description": "The desired room temperature in ºF"}},
+     "required": ["temp"]}}}</pre>
+<ul><li>Name, description and arguments: this is all the model knows about your function.</li></ul>
+<div class="note">A tool definition is part of the <b>prompt</b>.</div><aside class="notes"><br><b>Source:</b> Textbook PDF pp. 216–217.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Textbook PDF pp. 217–218</span></div><h2>Step C: process the messages</h2><pre class="code">response = client.chat.completions.create(
+    model=MODEL, messages=messages, tools=tools)
+message = response.choices[0].message
+messages.append(message)
+for call in message.tool_calls or []:
+    function = available_functions[call.function.name]
+    args = json.loads(call.function.arguments)
+    messages.append({"role": "tool", "tool_call_id": call.id,
+                     "name": call.function.name,
+                     "content": function(**args)})</pre><aside class="notes">Condensed from Example 8-1. Real code must also handle unknown names and invalid arguments.<br><b>Source:</b> Textbook PDF pp. 217–218.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Textbook PDF pp. 218–220</span></div><h2>Trace: "Make it a couple of degrees warmer"</h2><table><tr><th>Step</th><th>Who</th><th>Message</th></tr><tr><td>1</td><td>User</td><td>Can you make it a couple of degrees warmer in here?</td></tr><tr><td>2</td><td>Assistant</td><td>calls <code>get_room_temp()</code></td></tr><tr><td>3</td><td>Tool</td><td>74</td></tr><tr><td>4</td><td>Assistant</td><td>calls <code>set_room_temp(temp=76)</code></td></tr><tr><td>5</td><td>Tool</td><td>DONE</td></tr><tr><td>6</td><td>Assistant</td><td>The temperature was 74ºF and is now 76ºF.</td></tr></table>
+<div class="ask">Nobody told the model to read the temperature first. Why did it?</div><aside class="notes">"A couple of degrees warmer" is relative; it needs the current value.<br><b>Source:</b> Textbook PDF pp. 218–220.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Textbook PDF pp. 221–223</span></div><h2>Under the hood: still a document</h2><pre class="sys">&lt;|im_start|&gt;user
+I'm a bit cold. Can you make it warmer?&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant to=functions.get_room_temp
+{}&lt;|im_end|&gt;
+&lt;|im_start|&gt;tool
+74&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant to=functions.set_room_temp
+{"temp": 76}&lt;|im_end|&gt;</pre>
+<ul><li>The definitions are inserted into the <b>system message</b>, written like code.</li><li>The model simply continues this transcript.</li></ul><aside class="notes"><br><b>Source:</b> Textbook PDF pp. 221–223.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Textbook PDF pp. 223–224</span></div><h2>A tool call is a chain of small decisions</h2><div class="flow"><div class="b1">Should I call a tool?</div><div class="b2">Which one?</div><div class="b3">Which argument?</div><div class="b4">What value?</div><div class="b5">Am I finished?</div></div>
+<ul><li>Within 10 to 20 tokens, the same model has solved several <b>classification</b> problems.</li></ul>
+<div class="ask">How does this connect with Session 23?</div><aside class="notes"><br><b>Source:</b> Textbook PDF pp. 223–224.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">Classroom example</span></div><h2>Activity: human tool calling</h2><div class="try">Four volunteers: User, Assistant, Application, Tool. The Assistant may only write a tool call on the board or give a final answer. The Application carries messages. User: "Should I carry an umbrella to the 7 AM parade tomorrow?"</div>
+<div class="ask">What should the Application do if the Assistant asks for <code>delete_all_files()</code>?</div><aside class="notes">It must check against its list of allowed functions. This leads into dangerous tools, next session.<br><b>Source:</b> Classroom example.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">PDF pp. 214–225</span></div><h2>Recap: write this down</h2><div class="note"><ol><li>Tools give access to information and actions</li><li>The model requests a tool; your application runs it</li><li>A definition has a name, a description and arguments</li><li>Results are added to the messages and the model continues</li><li>Tool calling is still document completion</li></ol></div><div class="card"><b class="c2">Exit question:</b> Who runs the tool, the model or your application? Why does it matter?</div><div class="card"><b class="c3">Practice:</b> Write the message trace for "What is 18% GST on ₹1,499?" with a calculator tool.</div><aside class="notes">Give two minutes to copy, then two minutes for the exit question.</aside></section>
+<section class="slide "><div class="bar-top"><span>DS409 PROMPT ENGINEERING &nbsp;/&nbsp; UNIT IV &nbsp;/&nbsp; SESSION 26</span><span class="ref">References</span></div><h2>References and next session</h2><ul><li>T1: Berryman &amp; Ziegler, <i>Prompt Engineering for LLMs</i> (O'Reilly), Ch. 8, PDF pp. 214–225</li><li>Textbook companion and errata: oreil.ly/PromptEngForLLMs</li></ul><p><a class="nextlink" href="s27.html">Next: Session 27 · Guidelines for Tool Definitions; Chain of Thought →</a> <span class="small muted">(press N in a double slot)</span></p><aside class="notes">Point students to the exact pages to read before the next class.</aside></section>
+</div><script src="deck.js"></script></body></html>

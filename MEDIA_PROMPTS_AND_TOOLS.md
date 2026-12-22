@@ -18,15 +18,15 @@ Copy-paste prompts to generate videos, infographics and animations, plus the bes
 | Quick slide drafts | **Gamma** (free tier), **Google Slides + Gemini** | Use our HTML decks as the main deck |
 
 ### Existing free interactive explainers (use them in class)
-- **Transformer Explainer**: poloclub.github.io/transformer-explainer (runs GPT-2 live in the browser, superb for Session 6)
+- **Transformer Explainer**: poloclub.github.io/transformer-explainer (runs GPT-2 live in the browser, superb for Session 5)
 - **LLM Visualization (3D)**: bbycroft.net/llm (walk through a GPT, layer by layer)
-- **Tiktokenizer**: tiktokenizer.vercel.app (real tokenizers, Session 5)
-- **TensorFlow Embedding Projector**: projector.tensorflow.org (real word embeddings in 3D, Session 5)
+- **Tiktokenizer**: tiktokenizer.vercel.app (real tokenizers, Session 4)
+- **TensorFlow Embedding Projector**: projector.tensorflow.org (real word embeddings in 3D, Session 13)
 - **3Blue1Brown, "Neural networks" series** (YouTube): "Large Language Models explained briefly", "Transformers", "Attention in transformers"
 - **Jay Alammar, "The Illustrated Transformer"** (blog), whose author co-wrote the reference book *Hands-On LLMs*
-- **LMArena** (lmarena.ai): blind A/B voting between models (Sessions 20 and 33)
-- **Gandalf by Lakera**: a public prompt-injection game (optional homework for Session 35)
-- **Anthropic, "Building effective agents"** (free article, Session 28) · **Simon Willison's blog** on prompt injection (Session 34)
+- **LMArena** (lmarena.ai): blind A/B voting between models (Sessions 25 and 39)
+- **Gandalf by Lakera**: a public prompt-injection game (optional homework for Session 41)
+- **Anthropic, "Building effective agents"** (free article, Session 33) · **Simon Willison's blog** on prompt injection (Session 40)
 
 ---
 
@@ -40,33 +40,33 @@ Veo makes short clips, so use them as **openers**, not lectures. Add "no text on
 **Session 3: next-token prediction**
 > Glowing word-shaped tiles float in a dark space. A sentence is being built left to right; at the end, five candidate tiles hover with glowing bars of different heights under them, the tallest bar flashes and that tile snaps into the sentence, then new candidates appear. Clean futuristic motion graphics, blue and pink neon, smooth camera, 8 seconds, no readable text.
 
-**Session 5: tokenization**
+**Session 4: tokenization**
 > A long ribbon of text enters a futuristic slicing machine and comes out cut into colourful chunks of different lengths, each chunk stamped with a glowing number, then the numbers fly into a giant glowing grid. Isometric 3D motion graphics, clean, bright colours, 8 seconds.
 
-**Session 5: embeddings / meaning space**
+**Session 13: embeddings / meaning space**
 > A vast starfield where each star is a small glowing word-bubble; similar bubbles cluster into galaxies — a food galaxy with tiny dosa and biryani icons, an animal galaxy with cat and dog icons, a royalty galaxy with crowns. Camera flies smoothly between clusters. Dreamy space aesthetic, 8 seconds.
 
-**Session 6: attention**
+**Session 5: attention**
 > In a crowded party room, each person is a glowing word. One person labelled with a spotlight turns and shines beams of light of different brightness towards other people; the brightest beam lands on one person across the room. Stylised 3D, cinematic lighting, 8 seconds, no text.
 
-**Session 7: RLHF**
+**Session 6: RLHF**
 > A chef robot cooks four versions of the same dish; three human judges taste and hold up ranking cards 1 to 4; a small assistant robot takes notes; the chef robot practises again and the judges smile. Cheerful cooking-show animation, 8 seconds.
 
-**Session 12: RAG**
+**Session 13: RAG**
 > A student robot in an exam hall first sweats over a blank paper (closed book), then a librarian robot slides in three glowing open books to the exact right pages, and the student confidently writes an answer while pointing to the pages. Bright 2D animation, 8 seconds.
 
-**Session 25: ReAct agent**
+**Session 28: ReAct agent**
 > A detective robot alternates between three actions in a loop: thinking with a glowing thought bubble, pressing buttons on a control panel that launch small drones (tools), and reading reports the drones bring back, until it stamps a final "solved" folder. Comic-book style animation, 8 seconds.
 
-**Session 34: prompt injection**
+**Session 40: prompt injection**
 > A helpful robot butler reads letters aloud to its owner; one envelope has invisible ink that glows under UV light, and as the butler reads it its eyes turn red and it starts walking towards the owner's safe — then a guard dog labelled with a shield blocks it. Playful spy-movie animation, 8 seconds, no readable text.
 
 ---
 
 ## 3. NotebookLM: full explainer videos/podcasts per unit (best value)
 
-1. Press **Ctrl/Cmd + P** in a unit deck → *Save as PDF* (gives one page per slide; enable "background graphics").
-2. Upload that PDF (+ the textbook chapter if you have it) to a new notebook.
+1. Press **Ctrl/Cmd + P** in a session deck → *Save as PDF* (gives one page per slide; enable "background graphics").
+2. Upload the PDFs of the sessions in a unit to a new notebook.
 3. Choose **Video Overview** or **Audio Overview** → *Customize*, and paste:
 
 > Audience: first- and second-year engineering students in India who are complete beginners. Explain the ideas with everyday Indian examples (cricket, food, college life). Focus on intuition, not math. Keep it under 8 minutes. End with 3 questions students should be able to answer.
@@ -138,7 +138,7 @@ flowchart LR
 
 ## 7. Classroom-without-a-lab tips
 
-- **Students as the model:** human n-gram (S2), human transformer (S6), reward model (S7), human tool calling (S22), human RAG (S12). These stick better than any video.
+- **Students as the model:** human language model (S1), reward model (S6), human tool calling (S26), class as judges (S39). These stick better than any video.
 - **Predict-then-reveal:** before every simulation click, ask "what will happen?" and get hands up for options.
 - **Phone polls:** use Google Forms or Mentimeter (free) for quick votes during the eval and security sessions.
 - **One live AI moment per class:** if the classroom has Wi-Fi, run one real prompt in Gemini on the projector. Otherwise the offline simulations cover it.

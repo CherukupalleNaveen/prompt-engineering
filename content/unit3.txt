@@ -1,0 +1,621 @@
+=== 18 | Anatomy of the Ideal Completion; the Preamble | Ch. 7 | 188-192
+topics: Anatomy of the Ideal Completion; The Preamble
+obj: Identify the parts of a completion ; Distinguish structural, reasoning and fluff preambles ; Decide when a long preamble helps ; Rewrite prompts to control fluff
+## From input to output @188
+* Unit II: choosing and arranging what goes **into** the model.
+* Unit III: controlling and reading what comes **out**, and choosing the model.
+F: Prompt (Unit II) -> LLM -> Completion (Unit III) -> Your application
+? You asked for JSON and received a paragraph with JSON inside it. What happens to your program?
+## Anatomy of a completion @188-189
+FIG: 7-1 | Follow the parts from start to finish
++ Preamble: Text before the main answer.
++ Main answer: What you actually need, with a recognizable start and end.
++ Postscript: Text after the answer.
+## A completion that breaks a program @Classroom example
+```out
+Sure! I'd be happy to help. Here is the JSON:
+
+{"name": "Ananya", "branch": "CSE", "year": 3}
+
+Let me know if you need anything else!
+```
+Q: Preamble || "Sure! I'd be happy to help. Here is the JSON:"
+Q: Main answer || The JSON object
+Q: Postscript || "Let me know if you need anything else!"
+? What does `json.loads(output)` do with this text?
+N: It raises an error, because the whole string is not valid JSON.
+## Three kinds of preamble @189-191
++ Structural boilerplate: Fixed text that sets the format, such as a heading.
++ Reasoning: The model works through the problem first.
++ Fluff: Polite or unnecessary text.
+> Keep reasoning when it helps, put boilerplate in the prompt, and control fluff.
+## Structural boilerplate @189
+```prompt
+…Give the recommendation as a report.
+```
+```prompt
+…
+# Recommendation Report
+The single best book is
+```
+* If you already know how the answer must begin, write it **in the prompt**.
+* It saves tokens and time, and makes the format more certain.
+N: Direct with a completion model. In a chat API you cannot always write the start of the assistant's turn; some providers allow it.
+## Reasoning in the preamble @189-190
+FIG: 7-2 | A longer preamble leads to a correct answer
++ Benefit: The model writes intermediate steps that later tokens can use.
++ Also useful: Restating the question can reveal a misunderstanding.
++ Cost: More tokens and more waiting.
+## Example: reasoning before the answer @Classroom example
+```prompt
+A canteen had 23 samosas. It sold 20 and made 6 more.
+How many now? Reply with only a number.
+```
+```prompt
+A canteen had 23 samosas. It sold 20 and made 6 more.
+Show the steps, then write "Answer:" and the number.
+```
+Q: Correct answer || 23 − 20 + 6 = 9
+Q: Which prompt gives the model room to work? || The second
+Q: How does your program find the answer? || Read the text after "Answer:"
+## Fluff @190-191
+FIG: 7-3 | Extra text appears in spite of the instruction
++ Why: RLHF rewarded polite, complete-sounding answers.
++ In a chat window: Harmless, even pleasant.
++ In a program: Wastes tokens and breaks parsing.
+## Moving fluff out of the way @191-192
+FIG: 7-4 | The main answer comes first, the comments later
++ Technique: Ask for a list: first the answer, then any comments.
++ Result: Your program reads item 1 and ignores the rest.
++ Or: Use a structured document, where models usually keep to the format.
+## Activity: keep, move or remove? @Classroom example
+TRY: For each preamble choose Keep, Move into the prompt, or Remove.
+Q: "Great question! I love this topic." || Remove
+Q: "First compare the dates: 5 March is before 9 March…" || Keep: reasoning
+Q: "## Final Decision" || Move into the prompt: boilerplate
+Q: "As an AI language model, I…" || Remove
+## Activity: tame this prompt @Classroom example
+```prompt
+Tell me whether this resume suits the job.
+```
+TRY: Rewrite it so that (1) the model reasons first, (2) the decision is easy to find, and (3) comments cannot break the program.
+N: One solution: "Write # Analysis with three points, then # Decision with only YES or NO, then # Comments."
+recap: Completion = preamble + main answer + postscript ; Put known boilerplate in the prompt ; Reasoning before the answer can improve accuracy, at a cost ; Fluff is harmless in chat but breaks programs ; Ask for the answer first and comments later, or use a structured format
+exit: Why can forbidding every preamble reduce accuracy?
+hw: Take one chatbot answer, mark its three parts, and rewrite the prompt to remove the fluff.
+
+=== 19 | Recognizable Start and End; Postscript | Ch. 7 | 192-195
+topics: Recognizable Start and End; Postscript
+obj: Choose start and end markers for a document type ; Extract an answer safely ; Explain stop sequences and streaming ; Handle broken output
+## Your program must find the answer @192
+```out
+# Analysis
+The report mentions a crash on every upload…
+# Severity
+HIGH
+# Notes
+Similar to last week's issue.
+```
+Q: Start of the answer || The heading "# Severity"
+Q: End of the answer || The next heading
+> If you cannot describe the start and end **exactly**, your program cannot find them either.
+## Markers for each document type @192-193
+T: Document | Start | End | Simple text test?
+T: Markdown section | The heading | Any other heading | Yes
+T: YAML field | The key | A line with less indentation | No
+T: JSON field | Key, colon, quote | An unescaped quote | No
+T: Code block | Three backticks | Three backticks | Yes
+T: Numbered list, item 1 | `1.` | `2.` | Yes
+N: Summarizes Table 7-1. "Simple text test" means the end can be found by searching for a fixed string.
+## Improving the markers @193
+* If you know which key comes **next** in a YAML document, look for that key.
+```prompt
+severity: <one word>
+reason: <one sentence>
+```
+* The end of `severity` is simply the text `reason:`.
+> Design the output so that the end is easy to test.
+## Extracting in Python @Classroom example
+```code
+import re, json
+m = re.search(r"<answer>(.*?)</answer>", output, re.S)
+if m is None:
+    raise ValueError("no answer found")   # ask the model again
+data = json.loads(m.group(1))             # may still fail
+```
+? Name two different ways this can fail. What should the application do?
+N: Missing tags; invalid JSON inside the tags; a third is valid JSON with a missing field.
+## Validate, retry, fall back @Classroom example
+F: Find the markers -> Parse -> Check the fields -> Retry with the error message -> Fall back to a person
+! Never assume that the output is well formed, however good the prompt is.
+* Limit the number of retries.
+## Postscript: when to stop @193-194
+* Once the answer is complete, every further token costs **time and money**.
+* You also do not want extra text reaching the user.
++ Stop sequences: Fixed strings that end the generation.
++ Streaming: Read tokens as they arrive and cancel when done.
+## Stop sequences @194
+```code
+response = client.chat.completions.create(
+    model=MODEL,
+    messages=messages,
+    stop=["\n#"],        # stop at the next heading
+    max_tokens=300)
+```
+* The model stops as soon as it produces one of the strings. The string itself is not returned.
+> Start most stop sequences with a **new line**: `\n#` stops at a heading, but `#` alone may stop at a comment or "#1".
+## Activity: choose the stop sequence @Classroom example
+Q: The answer is item 1 of a numbered list || `\n2.`
+Q: The answer is inside a fenced code block || A new line followed by three backticks
+Q: The answer is in the Markdown section "Decision" || `\n#`
+Q: A list of question and answer pairs; you need one answer || `\nQ:`
+? What would `stop=["."]` do to "The fee is Rs. 500."?
+N: It would stop after "Rs", giving "The fee is Rs".
+## Streaming and cancellation @194-195
+* The API sends tokens in small groups while the model is still writing.
+* Your program can use **any** test, such as "are the brackets balanced?"
+T: Stop sequence | Streaming and cancel
+T: Only fixed strings | Any rule you can program
+T: Supported by more models | Needs streaming support
+T: Stops immediately | A few extra tokens may be generated
+## Combine the two @195
+* When generating a Python class, a new top-level `\nclass`, `\ndef` or `\nif` often means the class has ended.
+* Use these as stop sequences **and** check the code as it streams.
+? Why are these three strings not enough on their own?
+N: Other top-level statements, such as an assignment or a print, can also follow the class.
+## max_tokens is a safety limit @81,194
+! `max_tokens` cuts the text at a fixed length, even in the middle of a word or a JSON object.
+* Check the API's **finish reason**: did it stop naturally, or because of the limit?
+* Use it to control cost, not to shape the answer.
+## Activity: design an extractor @Classroom example
+TRY: Input: a messy paragraph in which a student introduces themselves. Design (1) the output format, (2) the start and end markers, (3) a stop sequence, (4) what happens if the email is missing.
+* Exchange with a partner. The partner plays the model and tries to break your format honestly.
+? Which rule prevents the model from inventing an email address?
+recap: Every answer needs a recognizable start and end ; Markdown and fences have simple text markers; JSON and YAML need a parser ; Stop sequences end generation; begin them with a new line ; Streaming allows any stopping rule ; Validate, retry, then fall back
+exit: Why is `\n#` a safer stop sequence than `#`?
+hw: Build the student-introduction extractor in Google AI Studio and test it on five messy inputs (HW8).
+
+=== 20 | Beyond the Text: Logprobs | Ch. 7 | 49-52, 195-196
+topics: Beyond the Text: Logprobs
+obj: Define a logprob and convert it to a probability ; Read a table of top candidates ; Explain why sums of logprobs are used ; List what logprobs can be used for
+## Text in, text out, and something more @195
+* So far we have used only the **text** the model returns.
+* The model also calculates how likely each token is.
+> These numbers tell us **how the model arrived** at its text.
+? When two friends answer the same question, how do you know which one is sure?
+## Recall: a probability for every token @49-50
+FIG: 2-11 | The probabilities exist before a token is chosen
++ Every step: The model scores the whole vocabulary.
++ We usually see: Only the token that was chosen.
++ Now: We ask to see the scores.
+## What is a logprob? @50
+> **Logprob** = the natural logarithm of a token's probability: `logprob = ln(p)`
+T: Probability | Logprob | Meaning
+T: 1.00 | 0 | Certain
+T: 0.50 | −0.69 | Even chance
+T: 0.10 | −2.30 | Unlikely
+T: 0.01 | −4.61 | Very unlikely
+* A logprob is never greater than 0. Closer to 0 means more likely.
+## Convert back with exp @50
+F: Logprob −0.105 -> exp(−0.105) -> Probability 0.90
+Q: Logprob 0 || p = 1.00
+Q: Logprob −1 || p ≈ 0.37
+Q: Logprob −2 || p ≈ 0.14
+Q: Which is more likely: −0.3 or −3? || −0.3 (about 0.74 against 0.05)
+N: Students may use calculators. e is about 2.718.
+## Why use logarithms? @Classroom example
+* The probability of a sequence is the **product** of its token probabilities.
+T: Tokens | Probabilities | Logprobs
+T: Two tokens | 0.5 × 0.4 = 0.20 | −0.69 + (−0.92) = −1.61
+T: 200 tokens of 0.5 each | About 6 × 10⁻⁶¹ | −138.6
+> Logs turn multiplication into **addition** and avoid extremely small numbers.
+N: 0.5^200 = 6.2e-61; 200 × ln 0.5 = −138.6.
+## Requesting logprobs @50-51,81
+FIG: 2-12 | A request for the three most likely tokens
++ logprobs: Returns the score of each chosen token.
++ top_logprobs: Also returns the best alternatives.
++ Why: To see what the model **almost** said.
+## Reading the alternatives @Classroom example
+Prompt: "The capital of India is"
+T: Candidate | Probability | Logprob
+T: ` New` | 0.90 | −0.11
+T: ` Delhi` | 0.08 | −2.53
+T: ` a` | 0.02 | −3.91
+? Is the model unsure about the capital, or only about how to **write** it?
+N: Illustrative numbers. Both New and Delhi lead to the same fact: a low probability does not always mean doubt about the content.
+## Sharp and flat distributions @Classroom example
++ Sharp: One clear winner, such as 0.95, 0.03, 0.02. The model strongly prefers one token.
++ Flat: Similar values, such as 0.30, 0.28, 0.25. Several continuations are equally acceptable.
+? Is a flat distribution always bad? Think of the first word of a poem.
+! High probability means "likely text", not "true statement".
+## Live: turn on logprobs @Interactive demo
+SIM: next-token.html?s=fact&lp=1
+N: Compare the fact example with the hallucination example. All scores are illustrative.
+## What can we do with logprobs? @196
++ Judge quality: Is the model confident in this answer? (Session 22)
++ Classify: How probable is each label? (Session 23)
++ Find surprises: Which part of the text is unexpected? (Session 24)
+## Not always available @196
+! Some commercial models do not return logprobs, partly because the numbers reveal something about how the model works.
+* If your design depends on logprobs, check this **before** choosing a model.
+* Logprobs are free information: the model has to compute them anyway.
+## Activity: be the calculator @Classroom example
+TRY: An answer has three tokens with probabilities 0.9, 0.8 and 0.5.
+Q: Probability of the whole answer || 0.9 × 0.8 × 0.5 = 0.36
+Q: Sum of the logprobs || −0.105 − 0.223 − 0.693 = −1.02
+Q: Check: exp(−1.02) || ≈ 0.36
+Q: Which token is the weak point? || The third
+recap: Logprob = ln(probability); 0 means certain ; Convert back with exp ; Add logprobs instead of multiplying probabilities ; top_logprobs shows what the model almost said ; Likely text is not the same as true text
+exit: A token has probability 0.5. What is its logprob?
+hw: Convert the probabilities 0.95, 0.6, 0.25 and 0.05 to logprobs and rank them.
+
+=== 21 | Using Logprobs; Review of Units I–III | Ch. 1–7 | 12-196
+topics: Beyond the Text: Logprobs; revision of Sessions 1–20 for the mid-term
+obj: Apply logprobs to decide what an application should do ; Connect the main ideas of Sessions 1–20 ; Practise mid-term style questions
+## Acting on confidence @195-196
+F: Completion with logprobs -> Is the score high enough? -> Yes: show the answer
+F: No: ask for more context -> Retry or use a stronger model -> Or ask a person
+* The limit is chosen by **testing on examples**, not by guessing.
+? For a medicine reminder app, should the limit be high or low? For movie suggestions?
+## The course so far on one slide @12-196
+F: User's problem -> Build the prompt (S9–17) -> LLM predicts tokens (S1–8) -> Read the completion (S18–20) -> Back to the user
+TRY: Place each term on the diagram: attention, stop sequence, refocus, RAG, reward model, logprob, snippet.
+N: Attention and reward model: the LLM. RAG, snippet, refocus: prompt. Stop sequence, logprob: completion.
+## Quick check: Unit I (1) @18-61
+Q: Two weaknesses of n-gram models || Short memory and sparse data
+Q: What replaced the single thought vector? || Attention over all encoder states
+Q: In which direction does information flow in a GPT model? || Left to right, bottom to top
+Q: Why can an LLM not count letters easily? || It reads tokens, not letters
+## Quick check: Unit I (2) @64-112
+Q: Four models in the RLHF process || Base, SFT, reward, RLHF
+Q: What does HHH mean? || Helpful, honest, harmless
+Q: Three ChatML roles || system, user, assistant
+Q: Four criteria for a good prompt || Familiar, complete, leading, finite
+## Quick check: Unit II @114-187
+Q: Three drawbacks of few-shot prompting || Scales poorly, anchoring, spurious patterns
+Q: Jaccard for {a, b, c} and {b, c, d} || 2 / 4 = 0.5
+Q: The rumor problem || Errors grow in summaries of summaries
+Q: Four parts of the ideal prompt || Introduction, context, refocus, transition
+Q: Three relationships among elements || Position, importance, dependency
+## Quick check: Unit III @188-196
+Q: Three parts of a completion || Preamble, main answer, postscript
+Q: Why start a stop sequence with a new line? || To avoid stopping inside normal text
+Q: Logprob of a certain token || 0
+Q: Two ways to end a completion early || Stop sequences; streaming and cancelling
+## Practice 1: transformer (CO1) @55-61
+TRY: Explain how a GPT model produces the next token for "The capital of India is". Include tokens, layers, attention, masking and sampling. Draw a diagram.
+* Tokens and one minibrain per token
+* Questions and answers through attention, only from the left
+* Probabilities for every token, then one is sampled
+* The new token is added and the process repeats
+## Practice 2: RLHF (CO1) @66-72
+TRY: Describe the process of building an RLHF model with a diagram. Explain how ranking improves honesty and what the alignment tax is.
+* Base → SFT → reward model → RLHF
+* The data used at each stage
+* The model's own answers are ranked, so bluffing is punished
+* Better behaviour can cost some capability
+## Practice 3: retrieval (CO2) @136-151
+TRY: A college wants a chatbot for its 60-page rule book. Design a RAG solution and write the prompt template. Would you use lexical or neural retrieval?
+* Split by rule; index; retrieve; add to the prompt
+* Template: instructions, retrieved rules, question, transition
+* What the bot should say when nothing relevant is found
+## Practice 4: prompt anatomy (CO2, CO3) @158-187
+TRY: Compare these two prompts using the anatomy of the ideal prompt, then write a better one.
+```prompt
+{12 pages of notes} explain this
+```
+```prompt
+You will explain notes to a beginner. {notes}
+Now explain normalization in 5 lines. Explanation:
+```
+## Practice 5: short numericals (CO3) @Classroom example
+Q: Window 8,192 tokens, prompt 7,500. Longest completion? || 692 tokens
+Q: Probabilities 0.8 and 0.5. Probability of both tokens? || 0.40; sum of logprobs ≈ −0.92
+Q: 50,000-token book, summaries one tenth as long, two levels. Tokens read? || 50,000 + 5,000 = 55,000
+Q: Budget 60: A(30, value 9), B(40, value 8), C(25, value 5). Additive greedy? || A, then C: 55 tokens
+N: After A, B does not fit in the remaining 30; C does.
+## Mid-term checklist @Course handout
+* Date: **15–23 February 2027**, 90 minutes, 30% weight.
+* Syllabus: **Sessions 1–21**.
+* Revise: yellow "Write this down" boxes, textbook figures 1-4, 2-9, 2-14, 4-1, 5-12, 6-1 and 7-1.
+* Practise: one diagram, one comparison table and one numerical from each unit.
+recap: Use confidence to decide: show, retry or ask a person ; Units I–III follow one path: build the prompt, predict tokens, read the completion ; In answers, give the definition, a diagram, an example and a limitation
+exit: Write the one topic you want explained again before the mid-term.
+hw: Answer any two practice questions in full, 12 minutes each.
+
+=== 22 | How Good Is the Completion? | Ch. 7 | 196-197
+topics: How Good Is the Completion?
+obj: Use logprobs as an indicator of quality ; Calculate average probability ; Choose an action for each confidence level ; Explain the limits of confidence
+## Two answers, one difference @196
+* Ask an expert how long light takes to travel from the Sun to Mars: "13 minutes", at once.
+* Ask a child: after some thought, also a number, but clearly a guess.
+> The **words** may look the same. The **confidence** behind them is different.
+? How do you judge a classmate's confidence? What can we use for a model?
+N: Light takes roughly 13 minutes on average. The book tells this as a story about a neighbour and a daughter.
+## Confidence from logprobs @196-197
+* Convert each token's logprob to a probability and take the **average**.
+> `average = (exp(lp₁) + exp(lp₂) + … + exp(lpₙ)) / n`
+* The book found that the **early tokens** of a completion say most about its quality.
+? Why might the first tokens be more informative than the last?
+N: The early tokens hold the main decisions; later tokens mostly follow from them.
+## Worked example @Classroom example
+T: Answer | Token probabilities | Average
+T: A | 0.98, 0.95, 0.92 | 0.95
+T: B | 0.55, 0.40, 0.70 | 0.55
+? Which answer would you show to the user immediately?
+Q: Find the average for logprobs −0.05, −0.22, −1.20 || 0.95 + 0.80 + 0.30 = 2.05; average 0.68
+## What to do with the score @197
++ Show only when confident: For example, automatic corrections.
++ Warn: Mark the answer as uncertain.
++ Retry: Add more context or ask again.
++ Upgrade: Send hard cases to a stronger, costlier model.
++ Do not interrupt: Offer help only when it is likely to be useful.
+## Example: a two-model design @197
+F: Question -> Small, cheap model -> Confident? Show the answer -> Not confident? Use the strong model
+Q: 1,000 questions; 80% handled by the small model at ₹0.01, the rest also need the large model at ₹0.20. Total cost? || 1,000 × 0.01 + 200 × 0.20 = ₹50
+Q: Cost if every question went to the large model? || 1,000 × 0.20 = ₹200
+N: Prices are invented for the calculation.
+## Several completions: the parameter n @197
+* `n` asks for several completions of the same prompt.
+* The temperature must be **above 0**, or all copies will be the same.
+* Choose the one with the best average probability, or the answer that appears most often.
+? Seven of ten answers say 408, two say 398, one says 418. Which do you choose?
+## The limits of confidence @Classroom example
+T: Correct? | Confident | Not confident
+T: Right | Ideal | Asks for help too often
+T: Wrong | **Dangerous** | Can be caught
+! A model can be confident and wrong, for example about a common misconception in its training data.
+> Confidence is a **signal**, not proof. Compare it with real results on your own examples.
+## Choosing a threshold @Classroom example
+T: Threshold | Answers shown | Correct among shown
+T: 0.50 | 95 of 100 | 80%
+T: 0.75 | 70 of 100 | 91%
+T: 0.90 | 40 of 100 | 98%
+? Which threshold suits a movie recommender? A fee-payment assistant?
+* A higher threshold shows **fewer** but **better** answers.
+N: Hypothetical numbers.
+## Activity: confidence detective @Classroom example
+TRY: Decide Show, Warn or Ask a person for each, and give a reason.
+Q: "Exam starts at 10 AM", average 0.97, source found || Show
+Q: "The fee is ₹1,500", average 0.52, no source || Ask a person
+Q: "This film is a comedy", average 0.60 || Warn, or show: low risk
+Q: "Take two tablets", average 0.95 || Ask a person: high risk even with high confidence
+## Live: compare sure and unsure @Interactive demo
+SIM: next-token.html?s=hallu&lp=1
+N: The invented paper gives a flat distribution over journals. Illustrative scores.
+recap: Logprobs indicate how confident the model is ; Average the token probabilities, especially early ones ; Use the score to show, warn, retry or upgrade ; With n above 1, use a temperature above 0 ; Confident does not mean correct; test the threshold
+exit: Give one case where a confident answer should still be checked by a person.
+hw: Collect ten chatbot answers, guess their confidence, then check which are correct.
+
+=== 23 | LLMs for Classification | Ch. 7 | 197-200
+topics: LLMs for Classification
+obj: Define classification and give examples ; Design labels that suit token-by-token output ; Calculate the probability of a multi-token label ; Explain calibration and logit bias
+## What is classification? @197-198
+> **Classification** = choosing one answer from a **fixed list** of categories.
++ Yes / No: Is this email spam?
++ Several classes: Leave, Fees, Exam, Placement or Other?
++ In applications: Should the assistant speak, search or call a tool?
+? Which decisions in your day are classifications?
+## Open text versus fixed choices @198
+T: Writing a story | Classifying a ticket
+T: Many good answers | One correct label
+T: Variety is welcome | Consistency is essential
+T: Hard to evaluate | Easy to evaluate: count the correct ones
+> Logprobs fit classification well: they give a **probability for each label**.
+## A classification prompt @Classroom example
+```prompt
+Classify the student email.
+Labels: LEAVE, FEES, EXAM, PLACEMENT, OTHER
+Reply with exactly one label.
+
+Email: "I was sick and missed the lab test. Can I retake it?"
+Label:
+```
+* The list is complete, each label is short, and the format is fixed.
+? LEAVE or EXAM? What should your prompt say about such cases?
+## The first-token trap @198-199
+FIG: 7-5 | Europe is the best label, but North wins the first token
++ Labels: Europe, North America, Northeast Asia.
++ Step 1: The model chooses between `North` and `Europe`.
++ The trap: Two labels share `North`, so their probabilities **add up**.
+## Work it out @199
+T: Path | Probability
+T: Europe | 0.44
+T: North… | 0.55
+T: …then "east Asia", given North | 0.76
+Q: Probability of Northeast Asia || 0.55 × 0.76 ≈ 0.42
+Q: Which label is really the most probable? || Europe: 0.44 is greater than 0.42
+Q: Which label is produced at temperature 0? || Northeast Asia, because North (0.55) wins the first step
+## Choose better labels @199
+> Labels should **differ in the first token**.
+T: Poor labels | Better labels
+T: Not suitable / Not sure / Suitable | REJECT / UNSURE / ACCEPT
+T: North America / Northeast Asia / Europe | A / B / C, with the meaning explained in the prompt
+? Do "Positive" and "Possibly positive" differ in the first token? How could you check?
+N: Use a tokenizer to check.
+## Calibration @199-200
+* The model may understand "professional" but be **stricter or more lenient** than you.
+* So the most probable label is not always the one **you** would choose.
+> **Calibration** = adjusting the model's scores so that its threshold matches yours.
+F: Collect labelled examples -> Get logprobs for each label -> Add a constant to each label -> Choose constants that fit your examples
+## Worked example: calibration @Classroom example
+Labels YES and NO for "Is this email professional?" You are stricter than the model.
+T: Email | logprob YES | logprob NO | Model says | You say
+T: 1 | −0.2 | −1.7 | YES | YES
+T: 2 | −0.6 | −0.8 | YES | NO
+Q: Add 0.5 to NO. Email 1? || YES −0.2 against NO −1.2: YES
+Q: Email 2? || YES −0.6 against NO −0.3: NO. Now both agree with you
+## Logit bias @200
+* Many APIs accept a **logit bias**: a number added to chosen tokens before sampling.
+* Once you know good constants, the API can apply them for you.
+```code
+logit_bias={token_id("NO"): 0.5}
+```
+! Token ids depend on the model's tokenizer. Change the model and you must find them again.
+N: token_id is a placeholder for a tokenizer lookup.
+## Live: label probabilities @Interactive demo
+SIM: next-token.html?s=cls&lp=1
+N: " Negative" and " negative" are two tokens for one label. Add their probabilities, or fix the spelling with examples.
+## Activity: design a classifier @Classroom example
+TRY: Classify college notices: exam, event, holiday, fee, other. Write the labels, one-line definitions, two examples and the output rule. Then write one notice that is difficult to classify.
+? Exchange notebooks. Does your partner's prompt decide your difficult notice?
+recap: Classification chooses from a fixed list ; Labels that share a first token cause errors: 0.55 × 0.76 < 0.44 ; Choose labels with different first tokens ; Calibrate scores against your own labelled examples ; Logit bias applies the correction in the API
+exit: Why did the model answer Northeast Asia although Europe was more probable?
+hw: Classify 20 college notices with a prompt and report the accuracy (HW9).
+
+=== 24 | Critical Points in the Prompt | Ch. 7 | 200-202
+topics: Critical Points in the Prompt
+obj: Explain how logprobs of the prompt reveal surprises ; Interpret large negative logprobs ; Use surprise to find errors and important passages ; Write tests that allow small variations
+## Logprobs of the prompt @200
+* Until now we measured the model's **output**. Some APIs can also score the **input**.
+* Setting `echo` to true returns the prompt with a logprob for each token.
+> A very low logprob means: "I did not expect this token here."
+N: Available on some completion APIs. Check your provider.
+## Surprise shows a typo @200-201
+FIG: 7-6 | The same paragraph with and without a typo
++ Normal text: Small negative numbers.
++ The typo: "complution" instead of "completion" scores below **−13**.
++ Why: The word breaks into unexpected tokens.
+## How surprising is −13? @Classroom example
+T: Logprob | Probability | In words
+T: −1 | 0.37 | Ordinary
+T: −3 | 0.05 | A little unusual
+T: −7 | 0.0009 | About 1 in 1,100
+T: −13 | 0.0000023 | About 1 in 440,000
+> Single digits are common. **Double digits** usually point to something strange.
+## Not only typos @201
++ Unusual fact: "She put her **elephant** in the fridge."
++ Key information: In a long, routine log, the one line that is different.
++ Out of place: A sentence pasted from another document.
+? Predict the most surprising word: "Please bring your hall ticket, pen and umbrella to the swimming pool."
+## Where is the information? @201
+* A token that is easy to predict tells you **little**. A surprising token tells you **a lot**.
+F: Score every token -> Find the lowest scores -> Look at the surrounding text -> Highlight or check it
+> Critical points are where the text carries the most **new information**.
+## Predict or surprise? @Classroom example
+TRY: Underline the token you expect to be most surprising.
+Q: "The meeting is on Monday, Tuesday and Wendesday." || Wendesday (typo)
+Q: "All students passed except roll number 37." || 37 (the key fact)
+Q: "Water boils at 100 degrees and freezes at 50 degrees." || 50 (error)
+? Which of these is a mistake, and which is important information?
+## Look at the right level @201-202
+* There is no fixed limit; it changes with the model and the type of text.
+* The **first tokens** of a text always look surprising, because there is no context yet.
+> Compare a token with its neighbours and with similar documents, not with a universal number.
+? Would a poem have lower or higher surprise than a railway announcement?
+## Applications @Classroom example
+T: Application | What a surprise may mean
+T: Proofreading | A spelling or grammar error
+T: Checking a template | A variable that was not filled in, such as `{name}`
+T: Log analysis | An unusual event
+T: Reading a contract | A non-standard clause
+? An empty variable left "Dear ," in 5,000 emails. How could logprobs have warned you?
+## Critical points in your own reasoning prompts @Classroom example
+```out
+Decision: NO. The certificate is missing.
+```
+```out
+The form is complete. The certificate is missing.
+Decision: NO
+```
+* One token, `NO`, decides everything that follows.
+* In the first version the decision comes **before** the reasons.
+> Place the evidence before the decisive token.
+N: This connects the idea of critical tokens with Session 18. It is our extension of the chapter.
+## Testing code that uses logprobs @202
+! Logprobs are **not exactly repeatable**. Small numerical differences can change them, even by about ±1 in some deployments.
+```code
+assert logprob == -0.105360          # fragile
+```
+```code
+assert -1.2 < logprob < 0            # robust
+```
+* Test ranges, or test the **decision** rather than the number.
+## Activity: critical point detective @Classroom example
+```sys
+09:01 login ok   user=101
+09:02 login ok   user=102
+09:03 login ok   user=103
+09:04 password changed   user=admin
+09:05 login ok   user=104
+```
+TRY: Mark the most surprising line. Write a prompt that asks a model to report only unusual events, with the reason.
+? Would a normal summary have kept this line?
+recap: Some APIs return logprobs for the prompt (echo) ; A very low logprob marks a surprise ; Surprises may be errors or key information ; There is no universal limit; compare with the neighbours ; Test ranges and decisions, not exact values
+exit: Why is the token "37" important in "All students passed except roll number 37"?
+hw: Mark the five most surprising words in a news paragraph and say why each matters.
+
+=== 25 | Choosing the Model | Ch. 7 | 202-211
+topics: Choosing the Model
+obj: List six considerations for choosing a model ; Match a model to an application ; Compare providers and self-hosting ; Explain when fine-tuning is worth it
+## There is no single best model @202
+* New models appear every few months, so do not tie your code to one.
+F: Your application -> One interface in your code -> Model A today, model B tomorrow
+> Keep the model name in **one place** and evaluate again whenever you change it.
+N: The book mentions LiteLLM as a library with one interface to many providers.
+## Six considerations @202-203
++ Intelligence: How close is it to a skilled person?
++ Speed: How long does the user wait?
++ Cost: Price per request, multiplied by the number of requests.
++ Ease of use: Who manages servers and failures?
++ Functionality: Chat, tools, logprobs, images?
++ Special needs: Open weights, location of data, licence.
+## Everything is a trade-off @204-205
+FIG: 7-7 | Turning one knob limits the others
++ Many simple requests: A small, cheap model.
++ A few hard requests: The best model; cost matters less.
++ Many hard requests, very cheap: Usually **not possible**.
+## Activity: which qualities matter most? @Classroom example
+TRY: Choose the two most important considerations for each.
+Q: Code completion while typing || Speed; cost
+Q: Summarizing hospital notes that must not leave the building || Special needs (self-hosting); intelligence
+Q: Tagging one million reviews || Cost; speed
+Q: Drafting a legal argument || Intelligence; ease of use
+## Step 1: choose a provider @205
+T: Provider | Known for
+T: OpenAI | Advanced models and a full-service platform
+T: Anthropic | Emphasis on human alignment and AI safety
+T: Mistral | Efficient open-weight models
+T: Cohere | RAG applications
+T: Google | Integration with its own ecosystem
+T: Meta | Large open-access models
+! This list follows the 2024 textbook. Check current documentation before you decide.
+## Step 2: hosted or your own? @205-206
+T: LLM as a service | Self-hosted open model
+T: Ready in minutes | Needs hardware and skills
+T: Pay for each token | Pay for machines, even when idle
+T: Data goes to the provider | Data stays with you
+? A college wants a chatbot with 200 questions a day. Which option, and why?
+## Cost calculation @Classroom example
+200 questions a day; 1,500 input and 300 output tokens each. Price: ₹40 per million input tokens and ₹160 per million output tokens.
+Q: Input tokens per day || 200 × 1,500 = 300,000
+Q: Input cost || 0.3 × 40 = ₹12
+Q: Output cost || 200 × 300 = 60,000; 0.06 × 160 = ₹9.60
+Q: Per month of 30 days || 21.60 × 30 = ₹648
+N: Prices are hypothetical.
+## Prototype large, then reduce @206
+F: Start with a strong model -> Prove that the task works -> Build a test set -> Try smaller models -> Keep the cheapest one that passes
+* Older flagship models tend to become cheaper over time.
+> If the strongest model cannot do the task, a smaller one probably cannot either.
+## Should you fine-tune? @206-208
+FIG: 7-8 | Follow the questions to a decision
++ Fine-tuning: Continue training an existing model on your own documents.
++ First try: Better prompts and better context.
++ You need: Many good examples, time and money.
+## Three kinds of fine-tuning @208-211
+T: Type | Learns | Examples needed | Time
+T: Full fine-tuning | New things about a whole domain | Tens of thousands | Weeks or months
+T: Parameter-efficient, such as LoRA | A format, style or interpretation | Hundreds or thousands | Days
+T: Soft prompting | What a good prompt could contain | Hundreds | Hours
+N: Summarizes Table 7-2.
+## After fine-tuning, the path changes @211
+> Little Red Riding Hood now has a **new path**: your training documents.
+* Make the prompt look like the **beginning** of one of your fine-tuning documents.
+* Make sure it does not look like one of the original documents.
+? You fine-tuned on "Question: … Answer: …" pairs. How should your prompts begin and end?
+## Activity: model matchmaker @Classroom example
+TRY: For your application idea write: the two most important considerations, hosted or self-hosted, a small or large model, and one test that would make you change your mind.
+? Does anyone need fine-tuning? What did you try first?
+recap: Consider intelligence, speed, cost, ease of use, functionality and special needs ; Improving one quality usually limits another ; Prototype with a strong model, then test smaller ones ; Fine-tune only after better prompts and context have failed ; Fine-tuned models expect prompts like their new training data
+exit: Which two considerations matter most for code completion, and why?
+hw: Assignment A3: a reliable extractor for 20 messy event announcements, with an error report.

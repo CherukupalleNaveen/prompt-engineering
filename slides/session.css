@@ -1,0 +1,30 @@
+/* DS409 session decks: textbook-aligned look, light by default (T toggles dark) */
+body.light{--c1:#0f6f73;--c2:#a83279;--c3:#3f6212;--c4:#a16207;--c5:#4c3fb0;--line:#cbd5e1;--card:#f1f5f7;--fg:#12263a}
+.slide{padding:26px 56px 34px;gap:14px;font-size:24px}
+.slide h2{font-size:38px;color:var(--fg)} .slide h3{font-size:24px}
+.bar-top{display:flex;justify-content:space-between;font-size:15px;font-weight:700;letter-spacing:.6px;color:var(--muted);border-bottom:3px solid var(--c1);padding-bottom:8px}
+.bar-top .ref{color:var(--c1)}
+.slide.title-slide{background:#14304a;color:#fff;border-left:18px solid #0f8a80;padding-left:90px;gap:22px}
+.slide.title-slide .kicker{color:#a7dcd4;font-size:22px;text-transform:none;letter-spacing:.5px} .slide.title-slide .muted{color:#c3d3e0} .slide.title-slide h1{font-size:60px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.card{border-top:4px solid var(--c1)} .card.k2{border-top-color:var(--c2)} .card.k3{border-top-color:var(--c3)} .card.k4{border-top-color:var(--c4)} .card.k5{border-top-color:var(--c5)}
+.card.k2 h3{color:var(--c2)} .card.k3 h3{color:var(--c3)} .card.k4 h3{color:var(--c4)} .card.k5 h3{color:var(--c5)}
+.flow{flex-wrap:nowrap;gap:38px} .flow>*{flex:1;min-width:0;font-size:21px;padding:12px 10px} .flow>*:not(:last-child)::after{right:-33px}
+.agenda4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;font-size:19px} .agenda4 div{background:var(--card);border-radius:10px;padding:10px 14px;border-top:4px solid var(--c1)} .agenda4 b{display:block;color:var(--c4)}
+.figrow{display:grid;grid-template-columns:1.25fr 1fr;gap:26px;flex:1;min-height:0}
+figure{margin:0;display:flex;flex-direction:column;min-height:0;gap:6px} figure img{max-width:100%;max-height:500px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
+figcaption{font-size:16px;color:var(--muted)} .figmissing{display:none} .nofig img{display:none}
+.nofig .figmissing{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;height:330px;border:2px dashed var(--c1);border-radius:12px;font-size:26px}
+.figside{display:flex;flex-direction:column;gap:12px;font-size:22px}
+.quiz li{margin:10px 0} .ans{color:var(--c3);font-weight:700}
+.nextlink{color:var(--c1);font-weight:700}
+.slide:has(iframe.sim){padding:14px 24px 24px} .slide:has(iframe.sim) h2{font-size:28px}
+/* Ctrl/Cmd+P → Save as PDF: one slide per page, everything revealed */
+@media print{
+  @page{size:1280px 720px;margin:0}
+  html,body{height:auto;overflow:visible} *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .deck{position:static;transform:none;height:auto} .slide{position:relative;inset:auto;display:flex;width:1280px;height:720px;break-after:page;overflow:hidden}
+  .step{opacity:1;transform:none} .progress,.counter,.hint,.session-menu,aside.notes{display:none!important}
+}
+/* larger type for the back rows; deck.js shrinks any slide that would overflow */
+.slide{font-size:28px} .slide h2{font-size:42px} .slide h3{font-size:27px} .slide table{font-size:25px} .slide pre{font-size:22px} .flow>*{font-size:24px} .figside{font-size:24px}

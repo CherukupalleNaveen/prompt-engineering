@@ -13,13 +13,13 @@ a{color:var(--c1)} .warn{color:var(--c4)} .unit{font-size:12px;color:var(--muted
 @media print{ #cfg,.noprint{display:none} body{background:#fff;color:#000} td,th{color:#000;border-color:#999} tr.done td{opacity:1} }
 </style></head><body>
 <h1>📅 Semester Planner <span class="muted small"><a href="index.html">← course hub</a></span></h1>
-<p class="muted small noprint">Enter your timetable once. It maps the 36 sessions to real dates for each section. If you have spare slots it adds hands-on workshops; if you're short it merges sessions. Tick sessions as you teach them so you always know where each section is. Everything is saved in this browser.</p>
+<p class="muted small noprint">Enter your timetable once. It maps the 42 handout sessions to real dates for each section, with Sessions 1–21 before the mid-term. Spare slots become revision or workshops; if a half is short of slots, neighbouring sessions are merged. Tick sessions as you teach them so you always know where each section is. Everything is saved in this browser.</p>
 
 <div class="card" id="cfg">
   <div class="row">Semester start <input type="date" id="start"> last teaching day <input type="date" id="end"> mid-term exams start <input type="date" id="mid">
     <label class="small"><input type="checkbox" id="replan"> Re-plan what's left from today (after missed or cancelled classes)</label></div>
   <div style="margin-top:8px"><span class="small">Holidays / exam weeks / no-class dates: one per line, YYYY-MM-DD, ranges as <code>2027-02-15 to 2027-02-23</code>. Notes after the date are fine.</span><textarea id="hol" rows="3" placeholder="2027-01-26 Republic Day"></textarea></div>
-  <h2 style="margin-top:10px">Sections: number of 1-hour slots per weekday</h2>
+  <h2 style="margin-top:10px">Sections: number of 50-minute slots per weekday</h2>
   <table id="secs"></table>
   <button id="addSec" style="margin-top:6px">+ Add section</button>
 </div>
@@ -33,24 +33,19 @@ a{color:var(--c1)} .warn{color:var(--c4)} .unit{font-size:12px;color:var(--muted
 <script src="sessions.js"></script>
 <script>
 const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-// Workshop slots used when a section has more slots than sessions. after = goes after that session; prio 1 = added first.
+// Extra classes used when a section has more slots than sessions. half 1 = before mid-term, 2 = after. Listed in the order they are added.
 const FLEX=[
- {id:'f1',after:6,prio:3,title:'Unit I lab: explore Transformer Explainer + real tokenizers together',desc:'Project poloclub.github.io/transformer-explainer and tiktokenizer; students predict, you click.'},
- {id:'f2',after:8,prio:2,title:'Unit I quiz + A1 gallery walk',desc:'Short quiz, then students show their "Explain an LLM" explainers.'},
- {id:'f3',after:12,prio:1,title:'Build-along: RAG in NotebookLM (start P1)',desc:'Live: upload notes, ask grounded vs out-of-scope questions; students follow on phones.'},
- {id:'f4',after:15,prio:2,title:'Prompt clinic: HW review + A2 work time',desc:'Project anonymised homework prompts; the class fixes them with the checklist.'},
- {id:'f5',after:20,prio:1,title:'Build-along: structured output in Google AI Studio',desc:'JSON schema, temperature 0, a parsing check — the A3 extractor, live.'},
- {id:'f6',after:23,prio:2,title:'Build-along: function calling in AI Studio',desc:'Define CampusBuddy tools, watch the model emit tool calls.'},
- {id:'f7',after:27,prio:1,title:'Build-along: no-code campus chatbot (P2)',desc:'Custom Gem / AI Studio system prompt with test conversations.'},
- {id:'f8',after:28,prio:1,title:'Capstone studio 1: proposal clinic',desc:'Teams pitch in 2 minutes; peers critique the workflow diagram.'},
- {id:'f9',after:31,prio:1,title:'Capstone studio 2: build + test set',desc:'Work time with check-ins; every team leaves with 20 test cases.'},
- {id:'f10',after:33,prio:2,title:'Capstone studio 3: run the evaluation',desc:'Teams score prompt A vs B on their test set.'},
- {id:'f11',after:35,prio:1,title:'Capstone studio 4: red-team + demo rehearsal',desc:'Teams attack each other\'s apps, then rehearse the 6-minute demo.'},
- {id:'f12',after:35,prio:3,title:'End-semester revision',desc:'Exam-style questions from all 5 units.'},
+ {id:'x1',half:1,after:21,title:'Mid-term revision: practice questions',desc:'Students solve the practice questions from Session 21 on paper; discuss model answers.'},
+ {id:'x2',half:1,after:9,title:'Unit I assignment clinic',desc:'Review Assignment A1 and homework; repair weak prompts together.'},
+ {id:'x3',half:1,after:17,title:'Build-along: RAG in NotebookLM',desc:'Upload notes, compare grounded and out-of-scope questions.'},
+ {id:'x4',half:2,after:42,title:'End-term revision: practice questions',desc:'Long answers and numericals from Sessions 22–42.'},
+ {id:'x5',half:2,after:34,title:'Build-along: a small agent or workflow',desc:'Live demonstration in Google AI Studio; supports Assignment A4.'},
+ {id:'x6',half:2,after:41,title:'Red-team workshop',desc:'Teams test their own prompts with the cases from Session 41.'},
 ];
-// If short of slots, merge these pairs (in this order). Same list as the course plan's buffer plan.
-const MERGES=[[11,13],[16,17],[26,27],[32,33],[2,3],[22,23]];
-const CORE=UNITS.flatMap(([file,unit,ss])=>ss.map(([n,title])=>({key:'s'+n,n,title,file,unit:unit.split(' · ')[0],sort:n})));
+const LAST_BEFORE_MID=21;  // handout: mid-term syllabus is Sessions 1-21
+// If a half is short of slots, teach these neighbouring sessions together, in this order.
+const MERGES=[[20,21],[11,12],[15,16],[6,7],[3,4],[41,42],[29,30],[38,39],[24,25],[33,34]];
+const CORE=UNITS.flatMap(([unit,,ss])=>ss.map(([n,title,ref])=>({key:'s'+n,n,title,ref,unit,sort:n})));
 
 // Defaults = ICFAI Semester-II 2026-27 academic calendar, 2nd–4th years
 const DEFAULTS={start:'2026-12-21',end:'2027-04-15',mid:'2027-02-15',hol:'2027-01-26 Republic Day\n2027-02-15 to 2027-02-23 Mid-term exams',replan:false,tab:0,
@@ -70,13 +65,6 @@ function holidaySet(text){
     for (let d=parse(a); d<=parse(b||a); d.setDate(d.getDate()+1)) out.add(iso(d));
   return out;
 }
-// Put the mid-semester review (Session 21) in the last class before mid-term exams start.
-function pinReview(items, slots, mid, notes){
-  const idx=mid?slots.findLastIndex(r=>r.date<mid):-1, j=items.findIndex(x=>x.n===21);
-  if (idx<0||j<0||j===idx) return;
-  items.splice(idx,0,items.splice(j,1)[0]);
-  notes.push(`Mid-semester review moved to ${nice(slots[idx].date)}, the last class before mid-terms.`);
-}
 // Every teaching slot for one section: [{date, k (slot # that day), of (slots that day)}]
 function slotsFor(sec, start, end, holidays){
   const out=[];
@@ -94,15 +82,15 @@ function fit(items, n, flexPool=FLEX){
     if (items.length<=n) break;
     const ia=items.findIndex(x=>x.n===a), ib=items.findIndex(x=>x.n===b);
     if (ia<0||ib<0) continue;
-    items[ia].title+=` + S${b}: ${items[ib].title}`; items[ia].also=b; items.splice(ib,1);
+    items[ia].title+=` + ${items[ib].title}`; items[ia].also=b; items.splice(ib,1);
     notes.push(`Short on slots → merged Session ${a} + ${b} into one class.`);
   }
   if (items.length>n) notes.push(`⚠ ${items.length-n} item(s) still don't fit. Add slots, move the end date or remove holidays.`);
   let extra=n-items.length;
-  const flex=flexPool.map((f,i)=>({...f,i})).sort((a,b)=>a.prio-b.prio||a.i-b.i).slice(0,Math.max(0,extra));
+  const flex=flexPool.map((f,i)=>({...f,i})).slice(0,Math.max(0,extra));
   flex.forEach(f=>items.push({key:f.id,title:f.title,desc:f.desc,flex:true,sort:f.after+0.01*(f.i+1)}));
   extra-=flex.length;
-  for (let k=0;k<extra;k++) items.push({key:'b'+k,title:'Buffer: catch-up / revision / assignment work',buf:true,sort:35.5+k*0.001});
+  for (let k=0;k<extra;k++) items.push({key:'b'+k,title:'Buffer: catch-up / revision / assignment work',buf:true,sort:99+k});
   items.sort((a,b)=>a.sort-b.sort);
   return {items,notes};
 }
@@ -116,10 +104,19 @@ function planFor(sec){
     past=slots.filter(s=>s.date<today); slots=slots.filter(s=>s.date>=today);
     items=CORE.filter(x=>!done[x.key]); flexPool=FLEX.filter(f=>!done[f.id]);
   }
-  const {items:fitted,notes}=fit(items,slots.length,flexPool);
-  pinReview(fitted,slots,S.mid,notes);
-  const rows=slots.map((s,i)=>({...s,item:fitted[i]}));
-  return {rows,notes,total,past,unscheduled:fitted.slice(slots.length),done};
+  // Sessions 1-21 must fit before mid-terms, 22-42 after, so each half is planned separately.
+  const halves=S.mid?[[slots.filter(s=>s.date<S.mid),1],[slots.filter(s=>s.date>=S.mid),2]]:[[slots,0]];
+  const rows=[],notes=[],unscheduled=[]; let late=[];
+  for (const [part,half] of halves){
+    if (half===1&&!part.length) { late=items.filter(x=>x.n<=LAST_BEFORE_MID); continue; }  // mid-term already over: carry forward
+    const mine=late.concat(items.filter(x=>!half||(x.n<=LAST_BEFORE_MID)===(half===1)));
+    const f=fit(mine,part.length,flexPool.filter(x=>!half||x.half===half));
+    part.forEach((s,i)=>rows.push({...s,item:f.items[i]}));
+    const label=half?(half===1?'Before mid-term: ':'After mid-term: '):'';
+    if (half) notes.push(`${label}${part.length} slots for ${mine.length} sessions.`);
+    notes.push(...f.notes.map(n=>label+n)); unscheduled.push(...f.items.slice(part.length));
+  }
+  return {rows,notes,total,past,unscheduled,done};
 }
 
 function render(){
@@ -134,11 +131,11 @@ function render(){
   $('#tabs').innerHTML=S.secs.map((s,i)=>`<button data-tab="${i}" class="${i===S.tab?'on':''}">${esc(s.name)}</button>`).join('');
   const sec=S.secs[S.tab], P=planFor(sec), today=iso(new Date());
   const nDone=Object.keys(P.done).filter(k=>k[0]==='s').length;
-  $('#notes').innerHTML=[`${P.total} teaching slots for ${esc(sec.name)} → ${P.total-36>=0?`${P.total-36} spare slot(s) used for workshops/buffers`:`${36-P.total} short of the 36 sessions`}.`,...P.notes].join('<br>')
+  $('#notes').innerHTML=[`${P.total} teaching slots for ${esc(sec.name)}, ${CORE.length} sessions in the handout.`,...P.notes].join('<br>')
     +(P.unscheduled.length?'<br>Not scheduled: '+P.unscheduled.map(x=>esc(x.title)).join('; '):'');
   // next class = first scheduled item not ticked
   const nx=P.rows.find(r=>r.item&&!P.done[r.item.key]);
-  $('#next').innerHTML=`<b>${esc(sec.name)}</b> · ${nDone}/36 sessions taught<br>`+(nx
+  $('#next').innerHTML=`<b>${esc(sec.name)}</b> · ${nDone}/${CORE.length} sessions taught<br>`+(nx
     ? `Next class: <b>${nice(nx.date)}, slot ${nx.k}${nx.of>1?` of ${nx.of}`:''}</b> → ${link(nx.item)}`+(nx.date<today?` <span class="warn">(behind schedule: tick "Re-plan what's left from today")</span>`:'')
     : 'All scheduled items are done 🎉');
   $('#out').innerHTML='<tr><th>Date</th><th>Slot</th><th>Plan</th><th class="noprint">Done</th></tr>'+
@@ -153,7 +150,7 @@ function render(){
 function link(it){
   if (it.flex) return `<span class="flex">🛠 ${esc(it.title)}</span>`;
   if (it.buf) return `<span class="buf">${esc(it.title)}</span>`;
-  return `<a href="slides/${it.file}.html#s${it.n}" target="_blank">Session ${it.n}: ${esc(it.title)}</a> <span class="unit">${it.unit}</span>`;
+  return `<a href="slides/s${String(it.n).padStart(2,'0')}.html" target="_blank">Session ${it.n}${it.also?` + ${it.also}`:''}: ${esc(it.title)}</a> <span class="unit">${it.unit} · T1 ${it.ref}</span>`;
 }
 
 $('#cfg').addEventListener('input',e=>{
@@ -183,15 +180,16 @@ $('#csv').onclick=()=>{
 // Self-check: open planner.html?test and look at the console / page title.
 if (location.search.includes('test')) {
   const ok=(c,m)=>{ if(!c) throw new Error('FAIL: '+m); };
-  let r=fit(CORE,36); ok(r.items.length===36&&!r.items.some(x=>x.flex),'exact fit adds nothing');
-  r=fit(CORE,48); ok(r.items.length===48&&r.items.filter(x=>x.flex).length===12,'12 spare → 12 workshops'); ok(r.items.at(-1).n===36,'demo day stays last');
-  ok(r.items.findIndex(x=>x.key==='f3')===r.items.findIndex(x=>x.n===12)+1,'workshop sits after its anchor');
-  r=fit(CORE,52); ok(r.items.filter(x=>x.buf).length===4,'beyond workshops → buffers');
-  r=fit(CORE,32); ok(r.items.length===32&&r.notes.length===4,'4 short → 4 merges');
+  let r=fit(CORE,42,FLEX); ok(r.items.length===42&&!r.items.some(x=>x.flex),'exact fit adds nothing');
+  r=fit(CORE,44,FLEX.slice(0,2)); ok(r.items.filter(x=>x.flex).length===2,'spare slots become revision'); ok(r.items.findIndex(x=>x.key==='x1')===r.items.findIndex(x=>x.n===21)+1,'extra class sits after its session');
+  r=fit(CORE,40); ok(r.items.length===40&&r.notes.length===2,'2 short: 2 merges');
   r=fit(CORE,10); ok(r.notes.some(n=>n.startsWith('⚠')),'warns when it cannot fit');
+  { const keep=[S,DONE]; S=structuredClone(DEFAULTS); DONE={};
+    for (const sec of S.secs) { const p=planFor(sec), n=p.rows.map(r=>r.item?.n);
+      ok(!p.unscheduled.length,'default timetable fits: '+sec.name); ok(p.rows.every(r=>!r.item?.n||(r.item.n<=21)===(r.date<S.mid)),'1-21 before mid-term, 22-42 after');
+      ok([...Array(42)].every((_,i)=>n.includes(i+1)),'every session scheduled'); }
+    [S,DONE]=keep; }
   const sl=slotsFor({pat:{2:2,4:1}},'2027-01-04','2027-01-10',new Set(['2027-01-07'])); ok(sl.length===2&&sl[1].k===2,'Tue double slot, Thu holiday skipped');
-  { const it=fit(CORE,40).items, sl=Array.from({length:40},(_,i)=>({date:`2027-01-${pad(i%28+1)}`}));
-    pinReview(it,sl.map((x,i)=>({date:i<10?'2027-01-01':'2027-03-01'})),'2027-02-01',[]); ok(it[9].n===21,'review pinned before mid-terms'); }
   ok(holidaySet('2027-02-15 to 2027-02-23 exams\n2027-01-26').size===10,'ranges + single dates');
   document.title='SELF-TEST PASSED'; console.log('planner self-test passed');
 }

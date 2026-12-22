@@ -1,15 +1,12 @@
-// Tiny slide engine. Keys: → / Space next · ← back · M session menu · F fullscreen
+// Tiny slide engine. Keys: → / Space next · ← back · N next session · M all sessions (hub) · F fullscreen
 // S notes on screen · P presenter window (notes + timer) · T light/dark theme · Home/End
 (() => {
   const slides = [...document.querySelectorAll('.slide')];
   let i = 0, popup = null, t0 = Date.now();
   const add = (cls, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; document.body.appendChild(d); return d; };
   const bar = add('progress'), counter = add('counter');
-  const hint = add('hint', '→ next · M sessions · F fullscreen · P presenter notes · T theme · [ ] edge margin');
+  const hint = add('hint', '→ next · N next session · M all sessions · F fullscreen · P presenter notes · T theme · [ ] edge margin');
   setTimeout(() => hint.style.opacity = 0, 6000);  // don't sit on top of slide content
-  const menu = add('session-menu', '<h2>Jump to session</h2>' + slides.map((s, k) =>
-    s.classList.contains('section') ? `<a href="#${k + 1}" data-k="${k}">${s.querySelector('.kicker')?.textContent || ''} — ${s.querySelector('h1,h2')?.textContent || ''}</a>` : '').join(''));
-  menu.onclick = e => { const k = e.target.dataset.k; if (k) { e.preventDefault(); show(+k); menu.classList.remove('open'); } };
 
   // Stage scale for any screen. `margin` shrinks it a little for TVs/projectors that crop the edges (overscan); [ and ] adjust it.
   let margin = +localStorage.deckMargin || 0.97;
@@ -51,11 +48,11 @@
     else if (['ArrowLeft', 'PageUp'].includes(k)) prev();
     else if (k === 'Home') show(0); else if (k === 'End') show(slides.length - 1);
     else if (k === 'a') revealAll();
+    else if (k === 'n' && document.body.dataset.next) location.href = document.body.dataset.next;  // next session (double slots)
+    else if (k === 'm' ) location.href = '../index.html';
     else if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     else if (k === 's') document.body.classList.toggle('show-notes');
     else if (k === 't') document.body.classList.toggle('light');
-    else if (k === 'm') menu.classList.toggle('open');
-    else if (k === 'Escape') menu.classList.remove('open');
     else if (k === '[' || k === ']') { margin = Math.min(1, Math.max(0.8, margin + (k === ']' ? 0.01 : -0.01))); localStorage.deckMargin = margin; fit(); }
     else if (k === 'p') {
       popup = window.open('', 'presenter', 'width=720,height=600');
@@ -68,8 +65,10 @@
   addEventListener('message', e => e.data && e.data.deckKey && key({ key: e.data.deckKey, target: null }));
   addEventListener('resize', fit);
   // #12 = slide 12, #s12 = Session 12's first slide
-  const fromHash = () => { const h = location.hash.slice(1), k = slides.findIndex(s => s.id === h); return k >= 0 ? k : (parseInt(h) || 1) - 1; };
+  const fromHash = () => { const h = location.hash.slice(1), k = h ? slides.findIndex(s => s.id === h) : 0; return k >= 0 ? k : (parseInt(h) || 1) - 1; };
   addEventListener('hashchange', () => show(fromHash()));
+  addEventListener('beforeprint', () => slides.forEach(s => { s.classList.add('active'); fitSlide(s); }));
+  addEventListener('afterprint', () => show(i));
   setInterval(sync, 30000);
   fit();
   show(fromHash());

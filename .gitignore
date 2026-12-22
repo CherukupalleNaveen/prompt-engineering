@@ -5,3 +5,8 @@
 # teacher-only (contains answers / internal plan) — kept local, not published
 ASSIGNMENTS.md
 COURSE_PLAN.md
+# textbook figures: O'Reilly copyright, classroom use on the teacher's laptop only
+figures/
+
+tmp-*
+__pycache__/

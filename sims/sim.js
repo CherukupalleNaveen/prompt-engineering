@@ -2,7 +2,7 @@
 addEventListener('keydown', e => {
   if (parent === window || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if (e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
-  if (['ArrowRight', 'ArrowLeft', ' ', 'PageDown', 'PageUp', 'f', 'm', 'p', 's', 't'].includes(e.key)) {
+  if (['ArrowRight', 'ArrowLeft', ' ', 'PageDown', 'PageUp', 'f', 'm', 'n', 'p', 's', 't'].includes(e.key)) {
     e.preventDefault(); parent.postMessage({ deckKey: e.key }, '*');
   }
 });

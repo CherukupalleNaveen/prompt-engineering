@@ -1,0 +1,691 @@
+=== 1 | Introduction to Prompt Engineering | Ch. 1 | 12-18, 26-29
+topics: Introduction to Prompt Engineering; Language Models: How Did We Get Here?
+obj: Define prompt, completion and prompt engineering ; Explain what a language model does ; Describe the four levels of sophistication in prompt engineering ; Know how DS409 is taught and assessed
+## Same model, two prompts @Classroom example
+```prompt
+write about AI
+```
+```prompt
+You are a placement mentor. In 5 bullet points, tell a
+3rd-year B.Tech student which AI skills to build this
+summer. Name one free resource per skill.
+```
+? Predict the two outputs. What did the second prompt add that the first did not?
+N: Collect the students' words on the board: role, audience, format, length, detail. The model is the same in both cases; only the prompt changed.
+## How DS409 works @Course handout
+T: Component | Weight | When
+T: Assignments / certificate (NCP-1) | 15% | Before mid-term
+T: Mid-term, 90 minutes, Sessions 1–21 | 30% | 15–23 February 2027
+T: Assignments / certificate (NCP-3) | 15% | Before end-term
+T: End-term, 180 minutes, Sessions 1–42 | 40% | 19 April – 4 May 2027
+! Minimum 75% attendance is compulsory. Last day of instruction: 15 April 2027.
+## Why everyone is talking about LLMs @12-13
++ Speed of adoption: ChatGPT launched in November 2022 and reached an estimated 100 million monthly users by January.
++ Comparison: TikTok took 9 months and Instagram 2.5 years to reach the same number.
++ Why it matters: LLMs can answer questions, write code, summarize, classify and translate through plain language.
+? Which LLM application did you use this week? What did you type into it?
+## The magic, explained @13
+> At the core, an LLM is a model that **predicts the next word** in a block of text. Everything else is built on top of that.
++ Prompt: The block of text we give the model to complete.
++ Completion: The text the model produces to continue the prompt.
++ The goal of the book: To replace the feeling of magic with a practical engineering framework.
+## The authors' own surprise: GitHub Copilot @13-16
+* Both textbook authors were early developers of **GitHub Copilot**, the code completion product.
+* Around 2020, early Codex prototypes could write whole functions from a **docstring**, not just the next word.
+* One author did not know Rust, but wrote comments describing the goal and let Copilot produce the code.
+* The first answer had a bug. It was easy to spot and correct.
+> Lesson: the human sets the direction and **checks the result**. The model does the drafting.
+## What is a language model? @16-17
+FIG: 1-1 | ChatGPT describing a language model
++ Definition: A language model predicts the **probability of the next word**, given the words before it.
++ Notation: `P(next word | previous words)`
+? Complete aloud: "Once upon a ___". How did you know?
+## You already use one every day @17-18
+FIG: 1-2 | The phone keyboard's completion bar is a small language model
++ Phone keyboard: Suggests a few likely next words using very little context.
++ ChatGPT: Uses the same basic idea, with a far larger model and far more context.
+## Class game: be the language model @Classroom example
+TRY: I read the start of a sentence and you write your next word. We count the answers and turn them into probabilities.
+* "The capital of India is ___"
+* "Virat Kohli hit a ___"
+* "Tomorrow's exam will be ___"
+? Which sentence gave almost everyone the same word? Which gave many different words? Why?
+N: The first sentence has one dominant answer (high probability). The third is spread out. This is a probability distribution, which returns in Sessions 5, 20 and 37.
+## See it on screen @Interactive demo
+SIM: next-token.html
+N: Use the Story example. Pick the most likely token a few times, then sample. Do not explain temperature yet; it is Session 37.
+## What is prompt engineering? @26
+> **Prompt engineering** (simplest form): crafting the prompt so that its completion contains the information needed to solve the problem at hand.
++ Not only one prompt: The book looks at the **whole LLM application**, not at a single clever sentence.
++ The application's role: It converts a real-world need into text the model can complete, then converts the completion back into something useful.
+## Levels of sophistication @26-28
+T: Level | What the application does | Example
+T: 1. Thin wrapper | Passes the user's text almost directly to the model | An early chat interface
+T: 2. Augmented prompt | Modifies and adds context to the user's input | Tech support app that adds relevant documentation
+T: 3. Stateful | Remembers earlier turns and earlier context | A chat that recalls what you said before
+T: 4. Tools and agency | Lets the model call APIs to read and change real things | Assistant that checks a calendar and sends an invitation
+## Activity: which level is it? @26-28
+TRY: Write the level (1–4) and one line of justification for each application.
+Q: A box that sends your text to a model and shows the reply || Level 1
+Q: A college bot that adds the exam rules to your question || Level 2
+Q: A tutor that remembers you struggled with joins yesterday || Level 3
+Q: An assistant that books a seminar hall for you || Level 4
+recap: A language model predicts the probability of the next word ; Prompt = text given to the model; completion = text it returns ; Prompt engineering = crafting the prompt so the completion solves the problem ; Applications grow from thin wrappers to context, state and tools
+exit: Define prompt engineering in one sentence, in your own words.
+hw: Rewrite one prompt you used recently in three improved versions and note what changed (HW1).
+
+=== 2 | Early Language Models and the Evolution of GPT | Ch. 1 | 18-26
+topics: Early Language Models; GPT Enters the Scene
+obj: Explain the Markov assumption and n-gram models ; Describe seq2seq and its bottleneck ; Explain how attention led to the transformer ; Compare GPT-1, GPT-2 and GPT-3
+## A short history of language modeling @18-23
+F: Markov / n-gram models -> Recurrent networks, seq2seq -> Attention (2015) -> Transformer (2017) -> GPT (2018 onwards)
+* Each step solved a weakness of the step before it.
+* Ask of each model: **how much context can it use**, and how well?
+## Markov models @18
++ Idea: The next word depends only on a **short recent history**, not on everything written so far.
++ Origin: Markov models of natural language were introduced in **1948**.
++ Where you see it: Simple next-word suggestions on a phone keyboard.
+> Bigram: `P(word | previous word)`. Trigram: uses the previous two words.
+## Worked example: bigram probability @Classroom example
+T: Word after "good" | Count | Probability
+T: morning | 40 | 40 / 100 = 0.40
+T: luck | 30 | 30 / 100 = 0.30
+T: night | 20 | 20 / 100 = 0.20
+T: other words | 10 | 10 / 100 = 0.10
+? What does the model suggest after "good"? What would it suggest after "She wished me good"? Why the same?
+N: Counts are hypothetical. The point of the second question: a bigram model sees only "good", so the extra context is ignored.
+## Activity: build a bigram model by hand @Classroom example
+TRY: Text: "the cat sat on the mat the cat ate the rat". Count what follows each word, then give P(cat | the), P(mat | the) and P(rat | the).
+Q: P(cat given the) || 2/4 = 0.50
+Q: P(mat given the) || 1/4 = 0.25
+Q: P(rat given the) || 1/4 = 0.25
+Q: Always pick the most likely word, starting from "the". What goes wrong? || It loops: "the cat sat on the cat sat on…"
+N: After "cat" there is a tie between sat and ate; pick sat. The loop previews the repetition problem in Session 3.
+## Why n-gram models are not enough @18
++ Short memory: "The **students** who finished the project last week ___ happy." The word that decides are/is is far away.
++ Sparse data: Most long word combinations never appear in the corpus, so their count is zero.
++ No meaning: "dosa" and "idli" are unrelated symbols to a counting model.
+## Seq2seq: encoder and decoder @19-20
+FIG: 1-3 | Follow the numbered flow from source tokens to translated tokens
++ Encoder: Reads the source one token at a time and updates its internal state.
++ Thought vector: The final state, a summary of the whole input.
++ Decoder: Starts from a special start token and produces one output token at a time until the end token.
+## The bottleneck @19-20
+! The thought vector has a **fixed size**, but the input can be any length. Long inputs lose detail.
+* Analogy: summarize a full lecture in one line, then ask a friend to rewrite the lecture from that line.
+* Seq2seq handled classification, entity extraction, translation and summarization, but this bottleneck limited its quality.
+? Which details would be lost first: the topic, or the exact numbers and names?
+## Attention: let the decoder look back @20
++ 2015 paper: Neural Machine Translation by Jointly Learning to Align and Translate.
++ Change: Keep **all** the encoder's hidden states instead of one final vector.
++ Soft search: For every output word, the decoder searches those states for the most relevant ones.
+> Attention = weighting the source positions by their **relevance** to the word being produced now.
+## The transformer @20-23
+FIG: 1-4 | Encoder on the left, decoder on the right; attention blocks replace recurrence
++ 2017 paper: Attention Is All You Need.
++ Change: Removes the recurrent network and relies on **attention**.
++ Cost: The input window is **finite**, a limit we still work around today.
+## GPT enters the scene @23
++ Generative: Produces text by predicting the next token.
++ Pre-trained: Learns general language from a large text collection first.
++ Transformer: Keeps only the **decoder** side of the original architecture.
+* Introduced in 2018 in "Improving Language Understanding by Generative Pre-Training".
+* GPT-1 was pre-trained, then **fine-tuned** for each task.
+## GPT-1, GPT-2 and GPT-3 @24-26
+T: Model | Release | Parameters | Training data | Key step
+T: GPT-1 | June 2018 | 117 million | BookCorpus, 4.5 GB | Pre-train, then fine-tune
+T: GPT-2 | February 2019 | 1.5 billion | WebText, 40 GB | One raw model handles many tasks
+T: GPT-3 | May 2020 | 175 billion | 499 billion tokens | Learns a task from examples in the prompt
+> Table 1-1 marks GPT-4's size as **rumored**. Do not quote undisclosed figures as facts.
+## Why this led to prompt engineering @24-26
+```prompt
+"Lab starts at 9 AM" -> NOTICE
+"Win a free phone now" -> SPAM
+"Submit assignment today" ->
+```
++ Fine-tuning: Changes the model's **weights** using a training set.
++ In-context examples: Change only the **prompt**. The weights stay the same.
+? What label follows? Where did the model learn the task?
+recap: Markov and n-gram models count short histories: short memory, sparse data ; Seq2seq squeezes the input into one thought vector: a bottleneck ; Attention (2015) lets the decoder look back; the transformer (2017) is built on it ; GPT = decoder-only transformer, pre-trained on large text ; Scale from GPT-1 to GPT-3 made prompting with examples possible
+exit: Why was the fixed-size thought vector a problem, and how did attention fix it?
+hw: Build a bigram table for any 30-word paragraph and generate one sentence from it.
+
+=== 3 | What Are LLMs? Completing a Document | Ch. 2 | 30-35, 45-49
+topics: What Are LLMs?; Completing a Document
+obj: Describe an LLM as a text-in, text-out service ; Explain how the training set shapes completions ; Predict likely completions of a document ; Explain auto-regression and repetition
+## What are LLMs? @30-31
+FIG: 2-1 | Text in, text out
++ At the simplest level: A service that takes a string and returns a string.
++ Input: The **prompt**.
++ Output: The **completion**, sometimes called the response.
+## Before and after training @31-33
++ Untrained: Output looks like a random jumble of symbols, unrelated to the prompt.
++ Trained: Output is language that follows sensibly from the prompt.
++ Fine-tuned: Start from a copy of a trained model and continue training on special documents. Early Codex: a GPT model further trained on code.
+> The model learns to **produce text like its training set**.
+## The training set @32
+FIG: 2-2 | "The Pile", a popular open source training set
++ Mixture: Books, articles, online conversations and code.
++ Why it matters: If you can guess what the training documents look like, you can guess what the model will write.
+## An LLM is not a search engine @32-33
+T: Search index of the training data | LLM
+T: Finds a stored document | Generates new text
+T: Perfect recall of what it stored | Rote memorization is a **defect**
+T: Fails on a new beginning | Uses patterns to complete **any** prompt
+? If a model could only repeat its training documents, could it write code for your project?
+## The question to ask yourself @33
+> Pick a random document from the training set. You know only that it **starts with your prompt**. What is the statistically most likely continuation? That is the output to expect.
+* This is the textbook's rule for predicting an LLM.
+* We will use it in almost every session that follows.
+## Completing a document @33-34
+```prompt
+Yesterday, my TV stopped working. Now, I can't turn it on at
+```
+Q: y2ior3w || Possible, but very unlikely
+Q: Thursday. || Possible only if the sentence was garbled
+Q: all. || By far the most likely
+? Which one would you choose, and why?
+## It depends on the training documents @34-35
+T: Likely next text | Kind of training document
+T: "This is why I chose to settle down with a book tonight." | Stories, magazines
+T: "Shall we watch the game at your place instead?" | Messages between friends
+T: "First, try unplugging the TV from the wall…" | Technical support pages
+> The **same prompt** can continue in different ways. Your prompt should make clear **which kind of document** it is.
+## Activity: write the start of a document @Classroom example
+TRY: Do not ask a question. Write the **first line of a document** whose natural continuation is what you want.
+Q: Five study tips for engineering exams || # Five Study Tips for Engineering Exams ↵ 1.
+Q: A Python function that reverses a string || def reverse_string(s): ↵ """Return s reversed."""
+Q: A formal letter to the hostel warden || To ↵ The Warden, … ↵ Subject: Request for…
+## One token at a time @45-46
+FIG: 2-9 | Each new token is added to the prompt before the next pass
++ Under the hood: One pass gives **one token**. It is pasted onto the prompt and the model runs again.
++ Auto-regressive: Each prediction depends on the previous predictions.
++ End: A special end-of-text token stops the completion.
+## No going back @46-47
+! Once a token is written, the model is **committed** to it. It does not pause, erase or revise as you do.
+* Finished documents rarely contain "wait, that was wrong", so models rarely learned to write it.
+* Your application can help: check the output, then **ask again** or correct it.
+? Speak one word at a time without stopping: what is 17 × 24?
+N: Correct answer: 408. The student commits to words before finishing the calculation, exactly like the model.
+## Patterns and repetitions @47-49
+FIG: 2-10 | Look for the pattern the model cannot escape
++ Cause: At each step, continuing a pattern is more likely than breaking it.
++ Example: A list whose items all begin the same way, and which never ends.
++ Remedies: Detect and filter repetitive output, or add some randomness.
+## Live: complete the document @Interactive demo
+SIM: next-token.html?s=fact
+N: Show the fact example, then the code example. Ask the class to predict each token before you click.
+recap: An LLM takes a prompt and returns a completion ; It mimics its training documents; it is not a search engine ; Ask: what is the most likely continuation of a document starting with my prompt? ; It works one token at a time and cannot take a token back ; Patterns tend to continue, which can cause repetition
+exit: Give two different likely completions for "Dear Sir," and name the kind of document behind each.
+hw: Write three prompts as questions and as document starts; compare the results (HW2).
+
+=== 4 | Human Thought, Hallucinations and Tokens | Ch. 2 | 35-45
+topics: Human Thought Versus LLM Processing; Hallucinations; How LLMs See the World
+obj: Contrast human writing with LLM completion ; Explain why hallucinations happen and how to reduce them ; Describe tokens and tokenizers ; Explain three ways LLMs read text differently from humans
+## Human thought versus LLM processing @35-36
+T: A person writing a blog post | An LLM completing the same post
+T: Has a goal and facts in mind | Continues with what looks plausible
+T: Looks up the real link | Writes something that **looks like** a link
+T: Checks and edits | Moves on to the next token
+> The model writes what such a document **usually looks like**, not what it has checked.
+## Language reflects reality? @36
+FIG: 2-3 | People's language reflects reality; models' language reflects people
++ People: Their text is about the world.
++ Models: Their text is about **people's text**.
+? If many web pages repeat the same mistake, what will the model learn?
+## Hallucinations @36-37
+> **Hallucination** = information that is factually wrong but looks plausible, stated confidently by the model.
++ Why: Models are trained to mimic training data, not to verify it.
++ No warning: To the model, a hallucination feels no different from any other completion.
++ Weak fix: Instructions such as "don't make things up" have limited effect.
+## Trust but verify, minus the trust @37
+* Ask the model for output that **can be checked**: a name, a calculation, a source, working code.
+T: Hard to check | Easy to check
+T: "An English king married his cousin." | "George IV married his cousin, Caroline of Brunswick."
+T: "The algorithm is fast." | "It is O(n log n), because the array is halved each time."
+## Hallucinations can be induced @37
+```prompt
+Summarize the 2019 paper "Quantum Cricket Analytics"
+by Dr. R. Kulkarni.
+```
+```out
+In this paper, Dr. Kulkarni proposes a quantum-inspired
+framework for predicting batting performance…
+```
+! The paper does not exist. The model assumes that **what the prompt says is true**.
+* This is called **truth bias**. It is useful for "what if" prompts and dangerous when your program inserts wrong data.
+N: The paper is invented for this class. The output is illustrative. Link to programs: an empty or wrong variable in a template is accepted as fact.
+## Activity: spot and repair the trap @Classroom example
+TRY: Each prompt contains a false assumption or missing fact. Rewrite it so that the model does not have to invent anything.
+Q: "Why did ICFAI win the 2025 Cricket World Cup?" || Remove the false claim; ask whether the claim is true
+Q: "What did our HOD announce this morning?" || Paste the announcement into the prompt
+Q: "Give five references for my report." || Supply the sources; ask it to cite only those
+## How do LLMs see text? @38-39
+FIG: 2-4 | Which side is easier for you to read?
++ Humans: Read whole words, so scrambled letters are still readable.
++ LLMs: Do not read letters either. They read **tokens**.
+## Tokens and tokenizers @39
+FIG: 2-5 | Text becomes numbers and then text again
++ Token: A chunk of text, typically **three to four characters**; common words can be one token.
++ Vocabulary: The set of all tokens a model knows.
++ Tokenizer: Converts text to token numbers and back.
+## Live: tokenizer playground @Interactive demo
+SIM: tokenizer.html
+N: Click English, strawberry, Telugu, Hindi and numbers. This is a simplified teaching tokenizer. For a real one, open tiktokenizer.vercel.app.
+## Three differences from human reading @40-44
++ 1. Deterministic tokenizers: `ghost` is one token, but a typo such as `gohst` breaks into several. Typos stand out.
++ 2. Cannot examine letters: Reversing a word or counting letters means breaking tokens apart, which is hard.
++ 3. Text looks different: CAPITALS and accents become different tokens. `strange new worlds`: 4 tokens; in capitals: 6.
+> If a task needs letters taken apart, do that part in **ordinary code** before or after the model.
+## Counting tokens @44-45
+* Every model has its **own fixed tokenizer**; do not mix them.
+* Token count decides **cost**, **time** and whether the text **fits**.
+* The **context window** limits prompt plus completion **together**.
+* English usually needs the fewest tokens per word; other languages need more.
+Q: Window 4,096 tokens, prompt 3,500 tokens. Longest completion? || 596 tokens
+recap: People write from knowledge and goals; LLMs continue plausible text ; Hallucination = plausible, confident and false; ask for checkable output ; Models assume the prompt is true (truth bias) ; LLMs read tokens, not letters ; Prompt + completion must fit in the context window
+exit: Why does an LLM find it hard to count the letters in "strawberry"?
+hw: Write five prompts that could cause a hallucination, test them on two chatbots and repair them (HW3). Compare token counts in English and Telugu or Hindi (HW4).
+
+=== 5 | The Transformer Architecture | Ch. 2 | 49-61
+topics: The Transformer Architecture
+obj: Explain that a model gives a probability for every token ; Describe the transformer with the minibrain analogy ; Explain attention as questions and answers ; Explain why the order of a prompt matters
+## From tokens to probabilities @49-50
+FIG: 2-11 | The model scores all tokens, then one is sampled
++ What the model computes: A probability for **every** token in the vocabulary.
++ Sampling: The step that chooses one token from those probabilities.
++ Coming later: Temperature (Session 37) and logprobs (Session 20).
+## Peeling the onion @55
+F: Text to text -> Tokens to tokens -> One token at a time -> A probability for every token -> The transformer
+> The transformer is not one brain. It is thousands of identical **minibrains**, one sitting on each token.
+## What does a minibrain do? @55-56
+* It starts with **its own token** and its position.
+* It works through a fixed number of steps, called **layers**.
+* At each layer it can receive information from minibrains to its **left**.
+* After the last layer, it predicts the token to its **right**.
+? If all minibrains are identical, why do they give different answers?
+N: Their inputs differ: a different token and different information from the left.
+## Inside the model @56-57
+FIG: 2-14 | Each column is one minibrain; follow the layers from bottom to top
++ Prompt: "One, Two," Every token gets a minibrain.
++ Last minibrain: Its prediction becomes the next token, ` Buck`.
++ Then: The new token gets its own minibrain and predicts `le`.
+## Attention: asking questions @57-58
++ 1. Ask: Each minibrain sends out questions about what it needs. On `my`: "Who is talking?"
++ 2. Offer: Each minibrain offers what it can share, such as "I am the speaker's name."
++ 3. Match: Each question is matched to the best-fitting offers.
++ 4. Receive: The answer flows back to the minibrain that asked.
+> In technical terms: question = **query**, offer = **key**, answer = **value**.
+N: The book tells this as questions and answers. Query, key and value are the standard names students will meet in other books (R2).
+## Live: who does "it" refer to? @Interactive demo
+SIM: attention.html
+N: Click "it" with last word tired, then wide. State clearly that this demo uses hand-made weights and lets "it" look ahead to the last word, to make the idea visible. A GPT-style model looks only to the left; the next slide covers this.
+## Masking: only look left @58
+> Information flows only from **left to right**, and only from **bottom to top**.
++ Masking: A question can be answered only by minibrains to its left.
++ Unidirectional: That is why GPT models are called unidirectional transformers.
++ Difference from our demo: In a GPT-style model, `it` cannot look ahead to a later word.
+## Why the design is efficient @59
+FIG: 2-15 | Layers fill in as a triangle, many cells at once
++ Reading the prompt: Many states can be computed **in parallel**.
++ Writing the completion: Each new token must wait for the one before it.
++ Result: Output tokens are slower to produce than input tokens are to read.
+## Backward and downward @60
++ Backward: A minibrain can look as far left as it likes, but never forward.
++ Downward: It receives only what earlier layers have worked out, so a chain of reasoning has **limited depth**.
+! The model reads the prompt **once**. It cannot return to the start with a new question in mind.
+## Order matters: count the words @60-61
+```prompt
+<long paragraph>
+How many words does the
+paragraph above contain?
+```
+```prompt
+Count the words in the
+paragraph below.
+<long paragraph>
+```
+? Which version gives the model a better chance? Why?
+N: The second: the minibrains know what to look for while they read. In the first, the question arrives after the paragraph was processed. Even so, ordinary code is the right tool for counting.
+## The capability test @61
+> Could a human expert who knows all the general knowledge by heart complete the prompt **in one go**, without backtracking, editing or taking notes?
+Q: Write a polite email declining an invitation || Yes, realistic
+Q: Count the words in a 3-page document || No, use code
+Q: Multiply two 6-digit numbers in one step || No, use a calculator or written steps
+Q: Translate a paragraph into Hindi || Yes, realistic
+recap: The model gives a probability for every token, then one is sampled ; A transformer = one minibrain per token, working through layers ; Attention = questions matched with offers from earlier tokens ; Information flows left to right and bottom to top only ; State the task before the material when the model must look for something
+exit: Why should an instruction such as "find the spelling errors" usually come before the text?
+hw: Draw a labelled diagram of a transformer predicting the word after "The capital of India is".
+
+=== 6 | RLHF and the Process of Building an RLHF Model | Ch. 3 | 64-70
+topics: Reinforcement Learning from Human Feedback; The Process of Building an RLHF Model
+obj: Explain why a base model is not an assistant ; Define helpful, honest and harmless ; Describe the four models in the RLHF process ; Explain what the reward model learns
+## A base model is not an assistant @64-65
+```prompt
+What is a good dish for chicken?
+```
+```out
+What is a good dish for beef?
+What is a good dish for pork?
+What is a good dish for lamb?…
+```
+? Is this completion wrong? Think about documents that contain this line.
+N: Table 3-1 in the book. It is a perfectly plausible document: a list of questions. It is simply not helpful.
+## What we want instead @65
+```prompt
+What is a good dish for chicken?
+```
+```out
+A great dish for chicken is chicken piccata.
+Here's a basic recipe to get you started: …
+```
+* We want an assistant that is polite, direct, thorough and truthful.
+* It should be easy to customize, and hard to misuse.
+> **RLHF** = Reinforcement Learning from Human Feedback: a training technique that uses **human preferences** to change the model's behavior.
+## The target: HHH alignment @66-67
++ Helpful: Follows the user's instructions, stays on topic, gives concise and useful answers.
++ Honest: Does not invent facts, and says when it is unsure.
++ Harmless: Avoids offensive content, bias and dangerous advice.
+? A student asks for "a sure-shot trick to pass without studying." What would each H suggest?
+## The process at a glance @66-70
+F: Base model -> Supervised fine-tuning (SFT) model -> Reward model -> RLHF model
+T: Model | Purpose | Trained on
+T: Base (GPT-3) | Predict the next token | 499 billion tokens of text
+T: SFT | Follow directions and chat | About 13,000 handcrafted examples
+T: Reward | Score the quality of a completion | About 33,000 ranked sets
+T: RLHF | Follow directions, stay HHH | About 31,000 prompts scored by the reward model
+N: Figures are from Table 3-3 and refer to the GPT-3 / InstructGPT work.
+## Step 1: the base model @66
+* Trained only to complete documents from a giant, varied collection.
+* It holds most of the **knowledge**.
+* It has no idea that it should be an assistant.
+> Base model = knows a lot, behaves like the internet.
+## Step 2: supervised fine-tuning @68
+* People write thousands of **ideal conversations**: a prompt with a good answer.
+* The base model is fine-tuned to imitate these examples.
++ Gain: The model now answers in the voice of an assistant.
++ Limit: Handwriting good answers is slow and costly, and the model only copies the examples.
+## Step 3: the reward model @68-69
+F: SFT model writes several answers -> People rank them from best to worst -> Reward model learns to give a score
++ Why ranking: Judging answers is **easier and faster** than writing them.
++ In RL terms: Agent = the LLM. Action = the next token. Reward = the score of the completion.
+## Activity: you are the reward model @Classroom example
+Prompt: "My friend failed an exam and is sad. What should I say?"
+TRY: Rank A to D from best to worst and write one reason for your top choice.
++ A: "Failing is part of life. Move on."
++ B: "Listen first, tell them you are there for them, and offer to study together."
++ C: A 900-word essay on the psychology of failure.
++ D: "Exams do not matter at all."
+? Did everyone agree? Whose ranking should the model learn?
+N: B is usually first. Use disagreement to show why labellers need guidelines.
+## Step 4: the RLHF model @69-70
+* Start again from the **SFT model**.
+* It writes an answer, the reward model scores it, and the weights are adjusted toward higher scores.
+* The method used is **PPO** (Proximal Policy Optimization).
+! The model must not drift too far from the SFT model, or it learns to **cheat**: text with a high score that reads badly.
+## An analogy: training a chef @Classroom example
+T: RLHF stage | Chef
+T: Base model | Has eaten everywhere, never cooked for a guest
+T: Supervised fine-tuning | Follows recipes written by master chefs
+T: Reward model | An assistant who learned the judges' taste by watching them rank dishes
+T: RLHF model | Cooks thousands of dishes and adjusts to the assistant's scores
+? Where does this analogy break down?
+recap: A base model completes documents; it is not an assistant ; Goal: helpful, honest, harmless (HHH) ; Base → SFT → reward model → RLHF model ; The reward model learns to score answers from human rankings ; PPO improves the SFT model against that score without drifting too far
+exit: What data trains the reward model, and what does the model output?
+hw: Draw the four-stage RLHF process and label the data used at each stage.
+
+=== 7 | Keeping LLMs Honest; Instruct Models | Ch. 3 | 70-75
+topics: The Process of Building an RLHF Model; Moving from Instruct to Chat; Instruct Models
+obj: Explain how RLHF improves honesty ; Describe labeller bias and the alignment tax ; Explain why instruct models were created ; Identify the ambiguity that led to chat models
+## Is RLHF really necessary? @70-71
+? The SFT model already learned from excellent human answers. Why not stop there?
+* The person writing an example uses **their own** knowledge.
+* The model does not know whether **it** has that knowledge.
+> If examples contain facts the model does not know, supervised training can teach it that **sounding confident** is what we want.
+## How ranking keeps the model honest @71
+T: Situation | Lesson the model may learn
+T: The human writes a fact the model never learned | "It is fine to state things I do not know."
+T: The human ranks the model's **own** answers and marks invented ones low | "Do not state what I do not know."
+* In the second case the training text came from the model itself, so it matches what the model knows.
+## Avoiding one person's habits @71-72
+* About **40** part-time workers wrote and ranked examples for GPT-3's RLHF.
+* If they all wrote "Cheers!" at the end, the SFT model would copy it.
+* Ranking limits this: people judge the model's text rather than adding their own phrases.
+? If all 40 people came from one country, what else might the model learn?
+## A lot of bang for the buck @72
++ Expensive: About 13,000 handcrafted examples for supervised training.
++ Cheaper: About 33,000 rankings, because the answers were mostly generated by the SFT model.
++ Cheapest: About 31,000 examples for the last stage, scored automatically by the reward model.
+> A small amount of human effort is multiplied by the reward model.
+## Beware the alignment tax @72
+! RLHF can sometimes make a model **less capable** at certain tasks while making it better behaved.
+* Being helpful, honest and harmless is not the same goal as being good at everything.
+* One remedy: mix some original training data into the RLHF process.
+? Would you accept a slightly weaker model if it were much safer? For which application?
+## Side effects you will notice @Classroom example
++ Sycophancy: Agrees with a wrong statement because agreement was often rated well.
++ Verbosity: Gives long answers where one line would do.
++ Over-refusal: Declines a harmless request.
+TRY: Write one instruction that reduces each side effect.
+N: Sample answers: "Point out errors in my statement." "Answer in one sentence." "Explain what you can help with instead of refusing."
+## From base to instruct @73
+```prompt
+What is a good indoor activity for a family of four?
+```
+```out
+And why are family activities so important
+to your children's development?
+```
+* A base model treats the line as the start of an **essay**.
+* Users want to **ask and be answered**, or **instruct and get a result**.
+> **Instruct model** = a model trained to assume that every prompt is a request to be answered.
+## What instruct models were trained on @73-74
+T: Use case | Example prompt
+T: Brainstorming | List 10 science fiction books to read next
+T: Classification | {java code} What language is this code written in?
+T: Rewriting | Translate this sentence to Spanish
+T: Open question | Who built the Statue of Liberty?
+T: Summarization | {news article} Tl;dr:
+T: Chat | A conversation with an AI assistant…
+N: Adapted from Table 3-4, prompts used to train InstructGPT.
+## The remaining problem @75
+```prompt
+What is a good indoor activity for a family of four?
+```
+? Did the writer want an **answer**, or were they writing an article and want it **continued**?
+* The prompt itself does not say. The model has to guess.
+> Instruct models lack a clear signal for "I have finished, now it is **your turn**."
+## Activity: answer or continue? @Classroom example
+TRY: Mark each prompt: A = answer it, C = continue it, U = unclear. Rewrite each U so that it is clear.
+Q: "Translate to Hindi: Where is the library?" || A
+Q: "It was a dark night when Ravi opened the lab door" || C
+Q: "What makes a good engineer?" || U: could be a question or a title
+Q: "Reasons to learn Python:" || U: a list to continue, or a request
+## Preview: chat models @75
+F: Base model: continue this text -> Instruct model: do what this text says -> Chat model: here is a conversation, take your turn
+* Next session: **ChatML**, roles, and the chat API.
+* Everything is still **document completion** underneath.
+recap: Ranking the model's own answers teaches it not to bluff ; Ranking also limits the habits of a few labellers ; RLHF multiplies a small amount of human effort ; Alignment tax: better behaved can mean slightly less capable ; Instruct models answer requests, but cannot tell a question from text to continue
+exit: How can supervised examples written by experts teach a model to hallucinate?
+hw: State a wrong fact confidently to a chatbot in three different ways. Record when it corrects you (HW5).
+
+=== 8 | Chat Models, ChatML and the Chat API | Ch. 3 | 75-88
+topics: Chat Models; Moving from Instruct to Chat
+obj: Read a ChatML transcript and name the three roles ; Explain why system messages and special tokens matter ; Use the main chat API parameters ; Describe prompt engineering as playwriting
+## ChatML: a conversation as a document @75-76
+```sys
+<|im_start|>system
+You are a helpful tutor. Answer in one sentence.<|im_end|>
+<|im_start|>user
+What is recursion?<|im_end|>
+<|im_start|>assistant
+```
++ system: Sets rules and behavior.
++ user: The person's message.
++ assistant: The model's reply.
+> The prompt ends at `assistant`, so the most likely continuation is the **assistant's answer**.
+## What ChatML fixes @76-77
+* It is always clear **who is speaking** and whose turn is next.
+* The model is trained to follow the **system message** closely.
+* The model writes `<|im_end|>` when it has finished, so the application knows where to stop.
+? Compare with last session's problem: can the model now confuse a question with an essay title?
+## A character in one line @76-77
+```prompt
+system: You are a proper British valet named
+Jeeves. Answer in one sentence.
+user: What is a good indoor activity for a
+family of four?
+```
+```out
+Indeed, a delightful indoor activity could be a
+spirited board game night…
+```
+TRY: Write a system message for a "strict lab instructor". Your partner plays the assistant for two questions.
+## Special tokens and safety @77-78
+* `<|im_start|>` and `<|im_end|>` are **reserved tokens**.
+* A user of the chat API who types these characters does not produce the real tokens, so they cannot fake a system message this way.
+> This blocks one simple form of **prompt injection**. It does not stop all injection; see Sessions 40–42.
+## The chat completion API @78-79
+```code
+from openai import OpenAI
+client = OpenAI()
+response = client.chat.completions.create(
+  model="gpt-4o",
+  messages=[
+    {"role": "system", "content": "You are a helpful assistant."},
+    {"role": "user", "content": "Tell me a joke."}])
+print(response.choices[0].message.content)
+```
+* `messages` is the transcript. The API turns it into ChatML for you.
+N: Follows the book's example, using the current method name client.chat.completions.create. Model names change; check the provider's documentation.
+## From messages to the model @79-80
+FIG: 3-1 | The API, not the user, inserts the special tokens
++ You send: A list of messages as JSON.
++ The API adds: The special tokens and the opening of the assistant turn.
++ The model sees: One document to complete.
+## Do not put user text in the system message @80
+```code
+# Risky
+system = "You are a tutor. The user says: " + user_text
+```
+```code
+# Better
+system = "You are a tutor."
+user   = user_text
+```
+! The model gives the system message special weight. User text placed there gains that authority.
+## Useful API parameters @80-82
+T: Parameter | What it does
+T: max_tokens | Limits the length of the output
+T: stop | Ends the output when a given string appears
+T: temperature | 0 = safe and repeatable, higher = more varied
+T: n | Returns several completions
+T: stream | Sends tokens as they are generated
+T: logprobs | Returns the log probability of the chosen tokens
+T: logit_bias | Makes chosen tokens more or less likely
+## Chat versus completion @83-84
+T: Completion API | Chat API
+T: You control the whole document | The document is always a conversation
+T: Easy to force a format: end the prompt with a code fence | The assistant may add comments around the code
+T: Suits code completion and strict formats | Suits assistants and most applications today
+N: The book notes that something is lost in moving to chat: precise control over how the completion begins.
+## Prompt engineering as playwriting @85-87
+T: Author | Writes
+T: Chat API | The formatting between turns
+T: Prompt engineer | The system message, and context added around the user's words
+T: Human user | Only their own message
+T: LLM | The assistant's lines
+> You are the **lead playwright**: you write the parts of the script that the user never sees.
+## Activity: who wrote this line? @85-87
+TRY: For each line in the prompt, name the author.
+Q: "You are an expert developer who loves to pair program." || Prompt engineer
+Q: "This code doesn't work. What's wrong?" || Human user
+Q: The highlighted code from the editor, added to the message || Prompt engineer (the application)
+Q: "You appear to be using an outdated form of print." || LLM
+Q: The start and end tags of each turn || Chat API
+recap: ChatML turns a conversation into a document with system, user and assistant turns ; The system message sets behavior; keep user text out of it ; Special tokens are reserved, which blocks one kind of injection ; Key parameters: max_tokens, stop, temperature, n, stream, logprobs ; The prompt engineer is the lead playwright
+exit: Why should a user's text not be placed inside the system message?
+hw: Write the full message list for a two-turn conversation with a library assistant.
+
+=== 9 | Designing LLM Applications | Ch. 4 | 89-112
+topics: Designing LLM Applications
+obj: Explain the LLM application loop ; Apply four criteria for a good prompt ; Describe the feedforward pass ; Compare offline and online evaluation
+## The application is a loop @89-90
+FIG: 4-1 | From the user's world to the model's world and back
++ User domain: Emails, speech, clicks, bookings.
++ Model domain: Documents to complete.
++ The application: A **transformation layer** between the two.
+## The four steps @90-91
+F: User's problem -> Convert to the model domain (prompt) -> LLM completes the prompt -> Convert back to the user domain
+* A simple application passes through the loop **once**.
+* A chat assistant goes around **many times** and keeps state.
+## How complex is the user's problem? @91-93
+T: Dimension | Proofreading | IT support | Travel planning
+T: Medium | Text | Voice over the phone | Website, text and APIs
+T: Abstraction | Concrete and small | Large, but limited by documentation | Depends on personal taste
+T: Context needed | Only the text | Documentation, past cases | Calendars, airlines, news
+T: State | None | One conversation | Weeks of planning
+N: Summarizes Table 4-1. Ask where a "college help desk" would sit.
+## Four criteria for a good prompt @93
++ 1. Familiar: It resembles documents from the **training set**.
++ 2. Complete: It includes all the information needed for the problem.
++ 3. Leading: It leads the model to a completion that **solves** the problem.
++ 4. Finite: The completion has a natural **end point**.
+## The Little Red Riding Hood principle @93-94
+> **Stay on the path.** Make the prompt look like the documents the model was trained on.
+```prompt
+output sales q3 bullet pls analysis
+```
+```prompt
+# Q3 Sales Report
+## Key findings
+1.
+```
+* Familiar documents: reports, code files, articles, FAQs, transcripts.
+? What might the "wolf" be if we leave the path?
+N: The wolf stands for unpredictable completions.
+## Turn the problem into homework @96-98
+```prompt
+# Travel and Tourism 101: Homework
+## Problem 1
+Name three golf destinations. Answer in one sentence.
+## Solution 1
+St. Andrews, Scotland; Pebble Beach, California; and Augusta, Georgia.
+## Problem 2
+A customer asks about {destination}. News headlines: {headlines}
+Give a short recommendation.
+## Solution 2
+```
+* **Familiar:** a homework sheet in Markdown. **Complete:** headlines added. **Leading:** ends at "Solution 2". **Finite:** the next heading marks the end.
+N: Shortened and adapted from Table 4-2. Ask the class to match each criterion to a part of the prompt.
+## Back to the user domain @100-102
+* The completion is a **blob of text**. The user may need something else.
+T: Completion | What the user sees
+T: Text with a phone number in it | A tap-to-call button
+T: A tool call | A booking that has been made
+T: Changed code | A red and green comparison in the editor
+> Convert the output to the form and place where it is most useful.
+## The feedforward pass @102-104
+FIG: 4-2 | Four steps from the user's problem to the prompt
++ Context retrieval: Collect direct context (from the user) and indirect context (from other sources).
++ Snippetizing: Cut the context into relevant pieces.
++ Scoring: Decide which pieces matter most.
++ Assembly: Fit the best pieces into a clear prompt.
+## When the loop gets complex @105-109
+FIG: 4-3 | An inner loop lets the model use tools
++ More state: Remember or summarize earlier conversation.
++ More external content: Search for facts the model does not have.
++ More reasoning: Ask for steps before the answer.
++ More interaction: Let the model request tools; the application runs them.
+## Evaluating quality @109-111
+T: Offline evaluation | Online evaluation
+T: Before users see the feature | With real users
+T: Uses example problems and checks | Uses feedback and usage data
+T: Safe and fast to repeat | Shows whether it really helps
+> LLMs are probabilistic and make mistakes, so evaluate **constantly**. Details in Sessions 35–39.
+## Activity: design an application on paper @Classroom example
+TRY: In groups of three, choose: interview coach, hostel mess feedback analyzer, or lecture notes summarizer. Draw the loop and write: (1) the user's problem, (2) the context you would add, (3) the start of the prompt, (4) what the user finally sees.
+? Which of the four criteria is hardest to satisfy for your application?
+recap: An LLM application is a loop between the user's domain and the model's domain ; Good prompts are familiar, complete, leading and finite ; Little Red Riding Hood principle: stay close to training documents ; Feedforward pass: retrieve, snippetize, score, assemble ; Evaluate offline before release and online after it
+exit: State the four criteria for a good prompt.
+hw: Assignment A1: a one-page illustrated explanation of how an LLM works, for a non-engineer.
